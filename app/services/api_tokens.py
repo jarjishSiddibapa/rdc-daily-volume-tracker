@@ -30,7 +30,10 @@ def authenticate(username: str, password: str) -> "User | None":
     user = User.query.filter(
         (User.username == username) | (User.email == username)
     ).first()
-    if not user or not user.is_active_user or not user.check_password(password):
+    if not user:
+        User.burn_password_check(password)
+        return None
+    if not user.is_active_user or not user.check_password(password):
         return None
     return user
 
@@ -70,6 +73,12 @@ def verify_token(raw_token: str) -> "ApiToken | None":
         return None
 
     if token.expires_at and token.expires_at < datetime.utcnow():
+        return None
+
+    # A token dies with its account: deactivating or deleting the user (created_by
+    # becomes NULL) must not leave a working credential for the rest of its 24 hours.
+    owner = db.session.get(User, token.created_by) if token.created_by else None
+    if owner is None or not owner.is_active_user:
         return None
 
     token.last_used_at = datetime.utcnow()

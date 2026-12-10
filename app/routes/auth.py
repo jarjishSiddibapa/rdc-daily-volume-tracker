@@ -1,5 +1,6 @@
 """Authentication routes — login / logout / forgot-password."""
 
+import os
 import secrets
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -45,6 +46,26 @@ def _clear_failures(ip: str):
     _failed_attempts.pop(ip, None)
 
 
+def _is_safe_next(target: str) -> bool:
+    """Accept only a same-site path; browsers read '/\\host' and '//host' as another site."""
+    return bool(target) and target.startswith("/") and not target.startswith(("//", "/\\")) \
+        and "\\" not in target and not urlparse(target).netloc
+
+
+def _external_url(endpoint: str, **values) -> str:
+    """Absolute URL for an emailed link.
+
+    Uses APP_BASE_URL (for example https://tracker.example.com) when set, because
+    the request's Host header is chosen by the caller: a forged Host on the
+    forgot-password form would otherwise put an attacker's domain, carrying the
+    reset token, into the email sent to the victim.
+    """
+    base = (os.getenv("APP_BASE_URL") or "").strip().rstrip("/")
+    if base:
+        return base + url_for(endpoint, **values)
+    return url_for(endpoint, _external=True, **values)
+
+
 def _is_reset_locked_out(ip: str) -> bool:
     """Return True if IP has exceeded reset-request limit. Prunes old entries."""
     cutoff = datetime.utcnow() - timedelta(minutes=_RESET_WINDOW_MINUTES)
@@ -79,7 +100,7 @@ def login_submit():
 
     # Support both form data and JSON
     if request.is_json:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         username = (data.get("username") or "").strip()
         password = data.get("password") or ""
     else:
@@ -96,6 +117,8 @@ def login_submit():
         (User.username == username) | (User.email == username)
     ).first()
 
+    if not user:
+        User.burn_password_check(password)
     if not user or not user.check_password(password):
         _record_failure(ip)
         remaining_attempts = _MAX_ATTEMPTS - len(_failed_attempts[ip])
@@ -124,10 +147,9 @@ def login_submit():
     if request.is_json:
         return jsonify({"status": "success", "user": user.to_dict()})
 
-    # Safe redirect — reject any URL with a scheme or netloc (prevent open redirect)
+    # Safe redirect — same-site paths only (prevent open redirect)
     next_page = request.args.get("next", "")
-    parsed = urlparse(next_page)
-    if not next_page or parsed.scheme or parsed.netloc:
+    if not _is_safe_next(next_page):
         next_page = url_for("dashboard.index")
     return redirect(next_page)
 
@@ -163,7 +185,7 @@ def forgot_password_submit():
         db.session.commit()
 
         from app.services.email_service import send_password_reset_email
-        reset_link = url_for("auth.reset_password_page", token=token, _external=True)
+        reset_link = _external_url("auth.reset_password_page", token=token)
         send_password_reset_email(user.email, user.display_name or user.username, reset_link)
         log_action("password_reset_requested", {"email": email, "username": user.username})
         db.session.commit()

@@ -944,8 +944,8 @@ function renderAnalyticsTable(data) {
     let plantCount = 0;
     for (const r of data.regions) plantCount += r.plants.length;
 
-    const fromL = isDay ? data.from_date : (data.month_labels[0]||data.from_month);
-    const toL   = isDay ? data.to_date   : (data.month_labels.slice(-1)[0]||data.to_month);
+    const fromL = isDay ? fmtDateXL(data.from_date) : (data.month_labels[0]||data.from_month);
+    const toL   = isDay ? fmtDateXL(data.to_date)   : (data.month_labels.slice(-1)[0]||data.to_month);
     const unit  = isDay ? (n===1?'day':'days') : (n===1?'month':'months');
 
     const viewLabel = inv ? 'Invoiced Qty' : 'Production';
@@ -1042,19 +1042,23 @@ function exportAnalytics() {
 // ══════════════════════════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', () => {
     _dwFpFrom = flatpickr('#dwFrom', {
+        ...FP_EXCEL_DATE,
         dateFormat: 'Y-m-d', maxDate: 'today',
         onChange(s) { if(s[0]) _dwFpTo.set('minDate',s[0]); _setChipActive('dwPresets',null); }
     });
     _dwFpTo = flatpickr('#dwTo', {
+        ...FP_EXCEL_DATE,
         dateFormat: 'Y-m-d', maxDate: 'today',
         onChange(s) { if(s[0]) _dwFpFrom.set('maxDate',s[0]); _setChipActive('dwPresets',null); }
     });
     _mthFpFrom = flatpickr('#mthFrom', {
-        plugins: [new monthSelectPlugin({shorthand:true,dateFormat:'Y-m',altFormat:'M Y'})],
+        ...FP_EXCEL_DATE,
+        plugins: [new monthSelectPlugin({shorthand:true,dateFormat:'Y-m',altFormat:'M-y'})],
         onChange() { _setChipActive('mthPresets',null); }
     });
     _mthFpTo = flatpickr('#mthTo', {
-        plugins: [new monthSelectPlugin({shorthand:true,dateFormat:'Y-m',altFormat:'M Y'})],
+        ...FP_EXCEL_DATE,
+        plugins: [new monthSelectPlugin({shorthand:true,dateFormat:'Y-m',altFormat:'M-y'})],
         onChange() { _setChipActive('mthPresets',null); }
     });
 

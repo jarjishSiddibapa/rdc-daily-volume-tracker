@@ -104,7 +104,7 @@
 
             let html = '';
             for (const log of logs) {
-                const ts = log.created_at ? new Date(log.created_at).toLocaleString() : '-';
+                const ts = log.created_at ? fmtDateTimeXL(log.created_at) : '-';
                 const badge = actionBadges[log.action] || 'badge-blue';
                 const actionLabel = log.action.replace(/_/g, ' ');
                 let details = '-';

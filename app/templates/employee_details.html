@@ -278,7 +278,7 @@ async function loadEmpDetails() {
 
                 const actionsCell = _canEdit
                     ? `<td style="text-align:center;">
-                           <button class="btn btn-outline btn-xs" onclick="openEmpModal('${escHtml(p.plant_code)}','${escHtml(p.plant_name)}',${p.on_roll},${p.teamlease},${p.no_of_tm})">
+                           <button class="btn btn-outline btn-xs" onclick="openEmpModal(${jsAttr(p.plant_code)},${jsAttr(p.plant_name)},${p.on_roll},${p.teamlease},${p.no_of_tm})">
                                <span class="material-icons-round" style="font-size:15px;">edit</span>
                            </button>
                        </td>`

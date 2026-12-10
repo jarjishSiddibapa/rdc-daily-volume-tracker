@@ -13,15 +13,12 @@ from datetime import date, timedelta
 from sqlalchemy import func
 
 from app import db
+from app.date_format import EXCEL_DATE_FORMAT, EXCEL_MONTH_FORMAT, fmt_date, fmt_month, to_date
 from app.models import Plant, PlantDailyVolume, PlantMonthlyVolume
 from app.services.report_generator import get_region_order, _combined_name, _safe_float
 
 logger = logging.getLogger(__name__)
 
-_MONTH_NAMES = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-]
 
 
 # ── iteration helpers ─────────────────────────────────────────────────────────
@@ -148,7 +145,7 @@ def generate_daywise_report(
         "from_date": from_date.isoformat(),
         "to_date": to_date.isoformat(),
         "dates": [d.isoformat() for d in dates],
-        "date_labels": [f"{d.day}-{_MONTH_NAMES[d.month - 1]}" for d in dates],
+        "date_labels": [fmt_date(d) for d in dates],
         "regions": [],
         "company_total": {"volumes": [0.0] * n, "total": 0.0,
                           "invoiced_volumes": [0.0] * n, "invoiced_total": 0.0},
@@ -165,7 +162,7 @@ def generate_daywise_report(
         "from_date": from_date.isoformat(),
         "to_date": to_date.isoformat(),
         "dates": [d.isoformat() for d in dates],
-        "date_labels": [f"{d.day}-{_MONTH_NAMES[d.month - 1]}" for d in dates],
+        "date_labels": [fmt_date(d) for d in dates],
         "regions": ordered,
         "company_total": {
             "volumes": comp_vols,
@@ -291,9 +288,7 @@ def generate_monthly_report(
             }
         )
 
-    month_labels = [
-        f"{_MONTH_NAMES[m.month - 1]} '{str(m.year)[2:]}" for m in months
-    ]
+    month_labels = [fmt_month(m) for m in months]
     n = len(months)
 
     if not plant_rows:
@@ -373,10 +368,15 @@ def export_analytics_excel(data: dict, view: str = "production") -> io.BytesIO:
     col_labels = data.get("date_labels" if is_day else "month_labels", [])
     n_data = len(col_labels)
     period = (
-        f"{data['from_date']} to {data['to_date']}"
+        f"{fmt_date(data['from_date'])} to {fmt_date(data['to_date'])}"
         if is_day
-        else f"{data['from_month']} to {data['to_month']}"
+        else f"{fmt_month(data['from_month'])} to {fmt_month(data['to_month'])}"
     )
+    # Header cells hold real dates so Excel can sort and filter on them.
+    col_dates = [to_date(v) for v in data.get("dates" if is_day else "months", [])]
+    if len(col_dates) != n_data:
+        col_dates = list(col_labels)
+    col_format = EXCEL_DATE_FORMAT if is_day else EXCEL_MONTH_FORMAT
 
     # Total columns: Sr + Plant Name + [data cols] + Total
     total_cols = 2 + n_data + 1
@@ -396,9 +396,11 @@ def export_analytics_excel(data: dict, view: str = "production") -> io.BytesIO:
     ws.cell(2, 1).font = Font(name="Calibri", size=10, italic=True)
 
     # ── Header row (row 4) ─────────────────────────────────────────────────
-    header_vals = ["Sr.", "Plant Name"] + list(col_labels) + [f"Total {metric_label}" if is_invoiced else "Total"]
+    header_vals = ["Sr.", "Plant Name"] + col_dates + [f"Total {metric_label}" if is_invoiced else "Total"]
     for ci, hv in enumerate(header_vals, 1):
         c = ws.cell(4, ci, hv)
+        if isinstance(hv, date):
+            c.number_format = col_format
         c.font = hdr_font
         c.fill = hdr_fill
         c.alignment = hdr_align
@@ -408,7 +410,7 @@ def export_analytics_excel(data: dict, view: str = "production") -> io.BytesIO:
     ws.column_dimensions["A"].width = 5
     ws.column_dimensions["B"].width = 30
     for i in range(n_data):
-        ws.column_dimensions[get_column_letter(3 + i)].width = 9
+        ws.column_dimensions[get_column_letter(3 + i)].width = 11 if is_day else 9
     ws.column_dimensions[get_column_letter(3 + n_data)].width = 12
 
     # ── Data rows ──────────────────────────────────────────────────────────

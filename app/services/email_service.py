@@ -9,6 +9,7 @@ from email.mime.text import MIMEText
 
 from sqlalchemy import func
 
+from app.date_format import fmt_date, fmt_month
 from app import db
 from app.models import EmailSettings, Plant, PlantDailyVolume, PlantEmployeeDetails
 from app.services.audit import log_action
@@ -112,8 +113,8 @@ def _build_zero_volume_html(plants: list[dict], report_date: date, signature_htm
                             include_employee_details: bool = True) -> str:
     """Build the HTML email body — clean, readable zero-volume alert."""
 
-    date_str   = report_date.strftime("%d-%m-%Y")
-    month_name = report_date.strftime("%b %Y")
+    date_str   = fmt_date(report_date)
+    month_name = fmt_month(report_date)
     count      = len(plants)
 
     FONT    = "font-family:Calibri,Arial,sans-serif;"
@@ -368,7 +369,7 @@ def send_zero_volume_alert(target_date: date | None = None, force: bool = False)
         include_employee_details=settings.zv_include_employee_details,
     )
 
-    date_str = target_date.strftime("%d-%m-%Y")
+    date_str = fmt_date(target_date)
     subject = f"⚠️ Zero Volume Alert — {len(zero_volume_plants)} Plant(s) — {date_str}"
 
     msg = MIMEMultipart("alternative")
@@ -497,13 +498,9 @@ def _build_report_html(report: dict, signature_html: str) -> str:
 
     yesterday_str = meta["yesterday"]  # YYYY-MM-DD
     dt = datetime.strptime(yesterday_str, "%Y-%m-%d")
-    month_label = dt.strftime("%b")
-
-    # Platform-safe day formatting (%-d on Linux, %#d on Windows)
-    try:
-        day_label = dt.strftime("%-d-%b")
-    except ValueError:
-        day_label = dt.strftime("%#d-%b")
+    month_start = dt.date().replace(day=1)
+    month_label = fmt_month(month_start.replace(year=month_start.year - 1))
+    day_label = fmt_date(dt)
 
     hdr = (
         "border:1px solid #999;padding:6px 8px;text-align:center;"
@@ -529,7 +526,7 @@ def _build_report_html(report: dict, signature_html: str) -> str:
         <th style="{hdr}">% Extrapolation<br>V/S Budget</th>
         <th style="{hdr}">Last<br>Month</th>
         <th style="{hdr}">% Variation<br>LM v/s CM</th>
-        <th style="{hdr}">Last Year<br>{month_label}-Vol</th>
+        <th style="{hdr}">Last Year<br>{month_label} Vol</th>
         <th style="{hdr}">% Variation<br>LY v/s CM</th>
     </tr></thead>
     <tbody>
@@ -620,7 +617,7 @@ def _build_report_html(report: dict, signature_html: str) -> str:
 
     table += "</tbody></table>"
 
-    report_date_str = dt.strftime("%d-%m-%Y")
+    report_date_str = fmt_date(dt)
     vol_plant = meta.get("vol_per_plant", 0)
     active = meta.get("active_plants", 0)
 
@@ -662,7 +659,7 @@ def send_daily_report_email(force: bool = False) -> dict:
     html_body = _build_report_html(report, settings.signature_html or "")
 
     dt = datetime.strptime(report["meta"]["yesterday"], "%Y-%m-%d")
-    date_label = dt.strftime("%d-%m-%Y")
+    date_label = fmt_date(dt)
 
     subject = f"RDC Concrete | {date_label} | {report['meta'].get('summary', f'Daily Production Report — {date_label}')}"
 

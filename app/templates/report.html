@@ -78,8 +78,9 @@
 {% block scripts %}
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        const today = new Date().toISOString().split('T')[0];
-        document.getElementById('reportDate').value = today;
+        const dateInput = document.getElementById('reportDate');
+        if (dateInput._flatpickr) dateInput._flatpickr.setDate(new Date(), false);
+        else dateInput.value = _localDateStr(new Date());
         loadReport();
     });
 </script>

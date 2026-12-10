@@ -151,7 +151,7 @@ async function testConnection() {
     try {
         const r = await apiCall('/api/email-settings/test', { method:'POST', headers:{'Content-Type':'application/json'},
             body: JSON.stringify({ smtp_email: document.getElementById('smtpEmail').value.trim(), smtp_password: document.getElementById('smtpPassword').value.trim(), smtp_host:'smtp.gmail.com', smtp_port:587 }) });
-        res.innerHTML = r.success ? '<span style="color:var(--accent-green);">✓ Connection successful</span>' : `<span style="color:var(--accent-red);">✗ ${r.message}</span>`;
+        res.innerHTML = r.success ? '<span style="color:var(--accent-green);">✓ Connection successful</span>' : `<span style="color:var(--accent-red);">✗ ${escHtml(r.message)}</span>`;
     } catch { res.innerHTML = '<span style="color:var(--accent-red);">✗ Failed</span>'; }
     finally { btn.disabled = false; btn.innerHTML = '<span class="material-icons-round" style="font-size:16px;">wifi_tethering</span> Test Connection'; }
 }

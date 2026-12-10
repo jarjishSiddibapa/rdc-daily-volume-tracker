@@ -19,6 +19,13 @@ bcrypt = Bcrypt()
 compress = Compress()
 
 
+def load_active_user(user_id):
+    """Session user loader. A deactivated account loses its existing session, not just future logins."""
+    from app.models import User
+    user = db.session.get(User, int(user_id))
+    return user if user is not None and user.is_active_user else None
+
+
 def create_app():
     app = Flask(__name__)
 
@@ -80,10 +87,7 @@ def create_app():
     login_manager.login_message_category = "info"
     login_manager.session_protection = "strong"  # Detect IP/UA change → force re-login
 
-    @login_manager.user_loader
-    def load_user(user_id):
-        from app.models import User
-        return db.session.get(User, int(user_id))
+    login_manager.user_loader(load_active_user)
 
     def static_asset(filename):
         """Return a cache-safe static URL versioned by the file modification time."""
@@ -108,7 +112,8 @@ def create_app():
     def _security_headers(response):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
+        # Legacy XSS auditors are removed from browsers and could themselves be abused
+        response.headers["X-XSS-Protection"] = "0"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         # Restrict browser features not needed by this app
         response.headers["Permissions-Policy"] = (

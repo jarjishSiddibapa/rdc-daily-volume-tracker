@@ -1,5 +1,6 @@
 """Monthly target management routes."""
 
+import logging
 from datetime import date, datetime
 
 from flask import Blueprint, render_template, jsonify, request, send_file
@@ -272,7 +273,8 @@ def api_update_targets():
         invalidate_report_cache()
     except Exception as exc:
         db.session.rollback()
-        return jsonify({"error": f"Database error: {str(exc)}"}), 500
+        logging.getLogger(__name__).exception("Database error")
+        return jsonify({"error": "Database error — please try again."}), 500
 
     log_action("target_update", {"month": month_str, "saved": saved})
     db.session.commit()

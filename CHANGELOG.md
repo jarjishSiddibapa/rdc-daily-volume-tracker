@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Reports: every date now uses the Excel day-month-year style, DD-MM-YYYY (09-12-2026), and months read Mmm-YY (Dec-26). This covers the daily report and its workbook, the day-wise and monthly analytics and their workbooks, the daily and zero-volume emails, the summary line, the audit log and the date pickers. Day and month column headers in exported workbooks are real Excel dates, so they sort and filter. The daily workbook's "Last Year" header now names last year's month instead of this year's. JSON APIs and file names keep ISO dates.
+- Security: deactivated users lose their web session and API tokens immediately (previously an open session kept working, and a token lasted up to 24 hours after the account was disabled or deleted).
+- Security: password-reset links use the new `APP_BASE_URL` setting instead of the request `Host` header; set it in `.env` (see `.env.example`).
+- Security: login and API-token sign-in now spend the same bcrypt time for unknown usernames, the post-login `next` redirect accepts only same-site paths, and JSON login with an empty body no longer errors.
+- Security: HTML escaping in the browser now covers quotes, and inline click handlers pass names through `jsAttr()`, so an apostrophe or quote in a plant, area, user or backup name can no longer break out of a handler or attribute.
+- Security: database errors are logged instead of being returned to the browser; backup times are validated as `HH:MM` lists; `X-XSS-Protection` is set to `0`.
+- UI: replaced `transition: all` with named property lists, added a visible keyboard focus ring for every control, tabular figures in tables and KPI values, `overflow-x: clip` on the page, and sentence-case headings, table heads and KPI labels instead of tracked capitals.
 - ERP sync now activates any inactive plant that produces or invoices within 14 days unless an admin or the baseline reset switched it off on or after that day, and reports the rest in the sync response and toast.
 - Shortened the page and login footers to "made with ❤ by Jarjish".
 - Added `scripts/backfill_erp_sync.py` to re-sync past months, and let `sync_erp_data` take an explicit month range.

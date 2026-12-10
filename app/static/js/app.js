@@ -9,6 +9,33 @@ function fmt(num) {
     return Number(num).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
+// Excel-style dates for every report: DD-MM-YYYY (10-12-2026).
+// Reads the date part of an ISO string directly, so no time-zone shift.
+function fmtDateXL(value) {
+    if (!value) return '';
+    const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    const d = value instanceof Date ? value : new Date(value);
+    if (isNaN(d)) return String(value);
+    return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+}
+
+// Date pickers keep ISO (Y-m-d) in the real input for the API, but show
+// the Excel style in the visible box. The visible box copies inline sizing.
+const FP_EXCEL_DATE = {
+    altInput: true,
+    altFormat: 'd-m-Y',
+    onReady: [(_sel, _str, fp) => { if (fp.altInput) fp.altInput.style.cssText = fp.input.style.cssText; }],
+};
+
+// Same date plus local time: DD-MM-YYYY HH:MM.
+function fmtDateTimeXL(value) {
+    if (!value) return '';
+    const d = value instanceof Date ? value : new Date(value);
+    if (isNaN(d)) return String(value);
+    return `${fmtDateXL(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 function fmtDec(num) {
     if (num === null || num === undefined) return '0';
     return Number(num).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -405,6 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (reportDate) {
             flatpickr(reportDate, {
                 ...fpTheme,
+                ...FP_EXCEL_DATE,
                 dateFormat: 'Y-m-d',
                 defaultDate: new Date(),
                 onChange: function () {
@@ -542,10 +570,7 @@ function renderDashboard(data) {
 
     // Date header
     if (meta.yesterday) {
-        const d = new Date(meta.yesterday);
-        const day = d.getDate();
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const dateLabel = `${day}-${monthNames[d.getMonth()]}`;
+        const dateLabel = fmtDateXL(meta.yesterday);
         el('thDate').innerHTML = `Produced Quantity<br>${dateLabel}`;
         el('thInvDate').innerHTML = `Invoiced Quantity<br>${dateLabel}`;
     }
@@ -605,10 +630,7 @@ function renderReportPage(data) {
     // Date header
     const thDate = document.getElementById('rptThDate');
     if (thDate && meta.yesterday) {
-        const d = new Date(meta.yesterday);
-        const day = d.getDate();
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const dateLabel = `${day}-${monthNames[d.getMonth()]}`;
+        const dateLabel = fmtDateXL(meta.yesterday);
         thDate.innerHTML = `Produced Quantity<br>${dateLabel}`;
         document.getElementById('rptThInvDate').innerHTML = `Invoiced Quantity<br>${dateLabel}`;
     }
@@ -704,9 +726,17 @@ function budgetPctClass(pctStr) {
 
 function escHtml(str) {
     if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    // Quotes are escaped too: the value is also placed inside HTML attributes.
+    return String(str).replace(/[&<>"']/g, ch => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+    ));
+}
+
+// A value as a JavaScript literal inside a double-quoted HTML attribute, such as
+// onclick="fn(${jsAttr(name)})". Never build these handlers with '${name}' or
+// single-quoted attributes: one apostrophe in a plant or area name would end the string.
+function jsAttr(value) {
+    return escHtml(JSON.stringify(value === undefined ? null : value));
 }
 
 // ── Export ─────────────────────────────────────────────────────────────────────
@@ -764,7 +794,7 @@ async function loadManualPlants() {
         let html = '';
         for (const p of plants) {
             const name = escHtml(p.daily_tracker_name || p.erp_name || p.plant_code);
-            html += `<tr class="plant-row" onclick='openPlantEntry(${JSON.stringify(p.plant_code)}, ${JSON.stringify(p.daily_tracker_name || p.erp_name || p.plant_code)}, ${JSON.stringify(p.region || '')})'>
+            html += `<tr class="plant-row" onclick="openPlantEntry(${jsAttr(p.plant_code)}, ${jsAttr(p.daily_tracker_name || p.erp_name || p.plant_code)}, ${jsAttr(p.region || '')})">
                 <td><span class="badge badge-blue">${escHtml(p.plant_code)}</span></td>
                 <td style="font-weight:500;">${name}</td>
                 <td>${escHtml(p.region || '-')}</td>
@@ -856,10 +886,10 @@ function _renderManualEntryDays(plantCode, days, volMap) {
                 <input type="number" id="${inputId}" class="day-card-input"
                        value="${hasData ? vol : ''}" placeholder="0.00"
                        step="0.01" min="0"
-                       onkeydown='if(event.key==="Enter") saveDayEntry(${JSON.stringify(plantCode)},${JSON.stringify(dateStr)},${JSON.stringify(inputId)},${JSON.stringify(flashId)})'>
+                       onkeydown="if(event.key==='Enter') saveDayEntry(${jsAttr(plantCode)},${jsAttr(dateStr)},${jsAttr(inputId)},${jsAttr(flashId)})">
                 <span class="day-card-unit">CUM</span>
                 <button class="btn btn-primary btn-sm day-card-save-btn"
-                        onclick='saveDayEntry(${JSON.stringify(plantCode)},${JSON.stringify(dateStr)},${JSON.stringify(inputId)},${JSON.stringify(flashId)})'>
+                        onclick="saveDayEntry(${jsAttr(plantCode)},${jsAttr(dateStr)},${jsAttr(inputId)},${jsAttr(flashId)})">
                     <span class="material-icons-round" style="font-size:15px;">check</span> Save
                 </button>
             </div>
@@ -1112,7 +1142,7 @@ async function loadTargets() {
                                step="1" min="0"
                                style="display:none;"
                                onblur='hideEdit(${JSON.stringify(t.plant_code)})'>
-                        ${canEdit ? `<button class="edit-icon-btn" onclick='enableEdit(${JSON.stringify(t.plant_code)})' title="Edit">
+                        ${canEdit ? `<button class="edit-icon-btn" onclick="enableEdit(${jsAttr(t.plant_code)})" title="Edit">
                             <span class="material-icons-round" style="font-size:16px;">edit</span>
                         </button>` : ''}
                     </td>
@@ -1488,10 +1518,10 @@ async function loadPlants() {
                     <span class="badge ${p.is_active ? 'badge-green' : 'badge-red'}">${p.is_active ? 'Yes' : 'No'}</span>
                 </td>
                 <td class="text-center">
-                    <button class="btn btn-outline btn-sm btn-icon" onclick='editPlant(${JSON.stringify(p.plant_code)})' title="Edit">
+                    <button class="btn btn-outline btn-sm btn-icon" onclick="editPlant(${jsAttr(p.plant_code)})" title="Edit">
                         <span class="material-icons-round">edit</span>
                     </button>
-                    <button class="btn btn-outline btn-sm btn-icon" onclick='deletePlant(${JSON.stringify(p.plant_code)})' title="Delete" style="color:var(--accent-red)">
+                    <button class="btn btn-outline btn-sm btn-icon" onclick="deletePlant(${jsAttr(p.plant_code)})" title="Delete" style="color:var(--accent-red)">
                         <span class="material-icons-round">delete</span>
                     </button>
                 </td>
@@ -2033,7 +2063,7 @@ async function loadUsers() {
                 <button class="btn btn-outline btn-sm btn-icon" onclick="editUserModal(${u.id})" title="Edit">
                     <span class="material-icons-round">edit</span>
                 </button>
-                <button class="btn btn-outline btn-sm btn-icon" onclick='deleteUser(${u.id},${JSON.stringify(u.username)})' title="Delete" style="color:var(--accent-red)">
+                <button class="btn btn-outline btn-sm btn-icon" onclick="deleteUser(${u.id},${jsAttr(u.username)})" title="Delete" style="color:var(--accent-red)">
                     <span class="material-icons-round">delete</span>
                 </button>
             </td>

@@ -1,6 +1,7 @@
 """Database backup admin routes."""
 
 import os
+import re
 
 from flask import Blueprint, render_template, jsonify, request, send_file
 
@@ -45,9 +46,15 @@ def api_update_backup_settings():
     if 'is_enabled' in data:
         s.is_enabled = bool(data['is_enabled'])
     if 'backup_times' in data:
-        s.backup_times = str(data['backup_times']).strip() or '02:00'
+        times = str(data['backup_times']).strip() or '02:00'
+        if not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d(,([01]\d|2[0-3]):[0-5]\d)*', times):
+            return jsonify({'error': 'backup_times must be comma-separated HH:MM values'}), 400
+        s.backup_times = times
     if 'max_backups' in data:
-        s.max_backups = max(1, min(365, int(data['max_backups'])))
+        try:
+            s.max_backups = max(1, min(365, int(data['max_backups'])))
+        except (TypeError, ValueError):
+            return jsonify({'error': 'max_backups must be a whole number'}), 400
 
     db.session.commit()
     log_action('backup_settings_update', data)

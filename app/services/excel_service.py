@@ -9,6 +9,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
 from app import db
+from app.date_format import fmt_date, fmt_month, to_date
 from app.models import PlantMonthlyTarget, Plant
 
 logger = logging.getLogger(__name__)
@@ -148,12 +149,12 @@ def export_report_excel(report_data: dict) -> io.BytesIO:
 
         # ── Title rows ─────────────────────────────────────────────────────
         ws.merge_cells("A1:N1")
-        ws["A1"] = f"Daily Volume Tracker Report - {meta['report_date']}"
+        ws["A1"] = f"Daily Volume Tracker Report - {fmt_date(meta['report_date'])}"
         ws["A1"].font = Font(name="Calibri", size=14, bold=True)
 
         ws.merge_cells("A2:N2")
         ws["A2"] = (
-            f"Start: {meta['month_start']} | End: {meta['month_end']} | "
+            f"Start: {fmt_date(meta['month_start'])} | End: {fmt_date(meta['month_end'])} | "
             f"MTD Days: {meta['mtd_days']} | Balance: {meta['balance_days']} | "
             f"Days in Month: {meta['days_in_month']}"
         )
@@ -164,14 +165,17 @@ def export_report_excel(report_data: dict) -> io.BytesIO:
         ws["A3"].font = Font(name="Calibri", size=9, italic=True)
 
         # ── Header row ─────────────────────────────────────────────────────
+        day_label = fmt_date(meta.get("yesterday"))
+        month_start = to_date(meta.get("month_start"))
+        last_year_label = fmt_month(month_start.replace(year=month_start.year - 1)) if month_start else ""
         headers = [
             "Sr. No", "Plant Name",
-            f"Produced Qty\n{meta.get('yesterday', '')[-5:].replace('-', '-')}",
-            f"Invoiced Qty\n{meta.get('yesterday', '')[-5:].replace('-', '-')}",
+            f"Produced Qty\n{day_label}",
+            f"Invoiced Qty\n{day_label}",
             "Daily Avg\nVolume", "Req. Vol/day\nto achieve budget",
             "MTD Volume", "Extrapolated\nVol", "Budget/\nTarget",
             "% Extrapolation\nV/S Budget", "Last Month\nVolume",
-            "% Variation\nLast Month", f"Last Year\n{meta.get('yesterday', '')[:7]}-Vol",
+            "% Variation\nLast Month", f"Last Year\n{last_year_label} Vol",
             "% Variation\nLast Year",
         ]
 

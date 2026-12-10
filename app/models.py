@@ -39,6 +39,21 @@ class User(UserMixin, db.Model):
         from flask_bcrypt import check_password_hash
         return check_password_hash(self.password_hash, password)
 
+    _dummy_hash = None
+
+    @classmethod
+    def burn_password_check(cls, password):
+        """Spend one bcrypt comparison when the account does not exist.
+
+        Without it an unknown username answers noticeably faster than a wrong
+        password, which tells an unauthenticated caller which usernames are real.
+        """
+        import secrets
+        from flask_bcrypt import check_password_hash, generate_password_hash
+        if cls._dummy_hash is None:
+            cls._dummy_hash = generate_password_hash(secrets.token_hex(8)).decode("utf-8")
+        check_password_hash(cls._dummy_hash, password)
+
     def to_dict(self):
         return {
             "id": self.id,

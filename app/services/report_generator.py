@@ -20,6 +20,7 @@ from threading import RLock
 from sqlalchemy import func
 
 from app import db
+from app.date_format import fmt_date
 from app.models import Plant, PlantDailyVolume, PlantMonthlyVolume, PlantMonthlyTarget
 
 logger = logging.getLogger(__name__)
@@ -374,7 +375,7 @@ def _generate_report_uncached(report_date: date = None) -> dict:
         "active_plants": active_plants,
         "vol_per_plant": vol_per_plant,
         "summary": (
-            f"Volume of {yesterday.strftime('%d.%m.%y')} was "
+            f"Volume of {fmt_date(yesterday)} was "
             f"{round(total_daily):,} CUM, MTD Volume is "
             f"{round(total_mtd):,} CUM and Extrapolated Volume will be "
             f"{round(total_extrapolated):,} CUM, against target of "

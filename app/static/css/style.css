@@ -75,6 +75,13 @@
     --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     --transition-fast: 0.15s ease;
     --transition-spring: 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    /* Named property lists instead of `transition: all`, so only colour, shadow, opacity and
+       transform ever animate and layout properties never do. */
+    --transition-ui: color var(--transition), background-color var(--transition), border-color var(--transition),
+        box-shadow var(--transition), opacity var(--transition), transform var(--transition);
+    --transition-ui-fast: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast),
+        box-shadow var(--transition-fast), opacity var(--transition-fast), transform var(--transition-fast);
+    --transition-toggle: background-color 0.3s ease, border-color 0.3s ease, transform 0.3s ease;
     /* Extended easing palette for the richer interaction layer */
     --ease-silk: 0.6s cubic-bezier(0.16, 1, 0.3, 1);
     --ease-out-expo: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
@@ -220,7 +227,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all var(--transition);
+    transition: var(--transition-ui);
     width: 34px;
     height: 34px;
 }
@@ -250,6 +257,7 @@
 }
 
 html {
+    overflow-x: clip;
     font-size: clamp(11px, 0.85vw, 14px);
     scroll-behavior: smooth;
 }
@@ -260,7 +268,7 @@ body {
     color: var(--text-primary);
     display: flex;
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     position: relative;
 }
@@ -381,7 +389,7 @@ a:hover {
     color: var(--text-secondary);
     font-size: 0.88rem;
     font-weight: 500;
-    transition: all var(--transition);
+    transition: var(--transition-ui);
     text-decoration: none;
     position: relative;
     overflow: hidden;
@@ -466,7 +474,7 @@ a:hover {
     color: var(--text-muted);
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: var(--transition-ui);
 }
 
 .sync-status:hover {
@@ -547,7 +555,7 @@ a:hover {
     cursor: pointer;
     padding: 8px;
     border-radius: var(--radius-xs);
-    transition: all var(--transition-fast);
+    transition: var(--transition-ui-fast);
 }
 
 .menu-toggle:hover {
@@ -559,8 +567,6 @@ a:hover {
     font-size: 1.15rem;
     font-weight: 600;
     color: var(--text-primary);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     position: relative;
     padding-bottom: 2px;
 }
@@ -637,8 +643,6 @@ a:hover {
     font-size: 1rem;
     font-weight: 600;
     color: var(--text-primary);
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
 }
 
 .card-header::after {
@@ -714,8 +718,6 @@ a:hover {
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     position: relative;
     z-index: 1;
 }
@@ -818,8 +820,6 @@ a:hover {
     color: var(--text-secondary);
     font-weight: 600;
     font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     padding: 10px 10px;
     text-align: left;
     border-bottom: 1px solid var(--border);
@@ -855,7 +855,7 @@ a:hover {
 }
 
 .data-table tbody tr {
-    transition: all var(--transition-fast);
+    transition: var(--transition-ui-fast);
     box-shadow: inset 0 0 0 var(--accent-blue);
 }
 
@@ -888,8 +888,6 @@ a:hover {
     padding-bottom: 10px;
     font-weight: 800;
     font-size: 1.1rem;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
 }
 
 /* Company total row */
@@ -963,7 +961,7 @@ a:hover {
     font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: var(--transition-ui);
     white-space: nowrap;
     position: relative;
     overflow: hidden;
@@ -1079,7 +1077,7 @@ a:hover {
     color: var(--text-primary);
     font-family: var(--font);
     font-size: 0.88rem;
-    transition: all var(--transition);
+    transition: var(--transition-ui);
     outline: none;
     backdrop-filter: blur(4px);
 }
@@ -1178,7 +1176,7 @@ select.form-control {
     cursor: pointer;
     padding: 6px;
     border-radius: var(--radius-xs);
-    transition: all var(--transition-fast);
+    transition: var(--transition-ui-fast);
 }
 
 .modal-close:hover {
@@ -1438,7 +1436,7 @@ select.form-control {
     background: #2a2f3a;
     border: 1px solid #3b4150;
     border-radius: 26px;
-    transition: all 0.3s ease;
+    transition: var(--transition-toggle);
 }
 
 .toggle-slider::before {
@@ -1450,7 +1448,7 @@ select.form-control {
     top: 2px;
     background: #9ca3af;
     border-radius: 50%;
-    transition: all 0.3s ease;
+    transition: var(--transition-toggle);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
@@ -1481,7 +1479,7 @@ select.form-control {
     padding: 40px;
     text-align: center;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: var(--transition-ui);
     position: relative;
 }
 
@@ -1524,7 +1522,7 @@ select.form-control {
     width: 100px;
     text-align: right;
     border-radius: var(--radius-xs);
-    transition: all var(--transition);
+    transition: var(--transition-ui);
 }
 
 .editable-input:hover {
@@ -1958,7 +1956,7 @@ input.target-vol[type="number"] {
     font-weight: 500;
     cursor: pointer;
     padding: 0 7px;
-    transition: all var(--transition-fast);
+    transition: var(--transition-ui-fast);
     font-family: var(--font);
     line-height: 1;
     user-select: none;
@@ -2353,6 +2351,30 @@ html.is-loading .page-progress-message {
 @keyframes dvt-skeleton {
     0%   { background-position: 100% 50%; }
     100% { background-position: 0% 50%; }
+}
+
+/* ── Keyboard focus and numerals (Hallmark floor) ───────────────────────────
+   One visible, instant focus ring for every control that has no ring of its own,
+   and tabular figures so columns of volumes line up. */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible,
+.pg-btn:focus-visible,
+.theme-toggle:focus-visible,
+.menu-toggle:focus-visible,
+.modal-close:focus-visible,
+.upload-area:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    transition: none;
+}
+
+.data-table td,
+.data-table th,
+.kpi-card .kpi-value {
+    font-variant-numeric: tabular-nums;
 }
 
 /* Respect reduced-motion preference — collapses every animation/transition on

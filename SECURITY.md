@@ -15,6 +15,8 @@ Allow time for a fix before public disclosure.
 
 - Keep `.env` outside version control and rotate any secret that may have been exposed.
 - Use a strong, stable `FLASK_SECRET_KEY` and `SESSION_COOKIE_SECURE=true` behind HTTPS.
+- Set `APP_BASE_URL` (for example `https://tracker.example.com`) so password-reset emails link to your own domain. Without it the link is built from the request's `Host` header, which a caller can forge.
+- Deactivating or deleting a user ends their web session and stops their API tokens on the next request; no restart is needed.
 - Use least-privilege, read-only Oracle credentials for reporting.
 - Restrict MySQL, SMTP, Oracle, and the application port to trusted networks.
 - Treat API tokens and database backups as sensitive data.

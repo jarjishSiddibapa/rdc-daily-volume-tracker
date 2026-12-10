@@ -96,7 +96,7 @@ async function loadRegions() {
                 <td><strong>${escHtml(r.name)}</strong></td>
                 <td class="text-center">${cnt}</td>
                 <td class="text-center">
-                    <button class="btn btn-outline btn-xs" onclick="editRegion(${r.id}, '${escHtml(r.name)}', ${r.display_order})" title="Edit">
+                    <button class="btn btn-outline btn-xs" onclick="editRegion(${r.id}, ${jsAttr(r.name)}, ${r.display_order})" title="Edit">
                         <span class="material-icons-round" style="font-size:16px;">edit</span>
                     </button>
                     <button class="btn btn-outline btn-xs" onclick="moveRegion(${r.id}, 'up')" title="Move Up" style="margin-left:4px;">
@@ -105,7 +105,7 @@ async function loadRegions() {
                     <button class="btn btn-outline btn-xs" onclick="moveRegion(${r.id}, 'down')" title="Move Down" style="margin-left:4px;">
                         <span class="material-icons-round" style="font-size:16px;">arrow_downward</span>
                     </button>
-                    <button class="btn btn-outline btn-xs" onclick="deleteRegion(${r.id}, '${escHtml(r.name)}')" title="Delete" style="margin-left:4px;color:var(--accent-red);">
+                    <button class="btn btn-outline btn-xs" onclick="deleteRegion(${r.id}, ${jsAttr(r.name)})" title="Delete" style="margin-left:4px;color:var(--accent-red);">
                         <span class="material-icons-round" style="font-size:16px;">delete</span>
                     </button>
                 </td>

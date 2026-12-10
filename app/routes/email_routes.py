@@ -1,5 +1,6 @@
 """Email settings routes — admin-only config for zero-volume alerts."""
 
+import logging
 from flask import Blueprint, render_template, jsonify, request, redirect, url_for
 from flask_login import login_required
 
@@ -108,7 +109,8 @@ def api_save_email_settings():
         return jsonify({"status": "success", "message": "Settings saved"})
     except Exception as exc:
         db.session.rollback()
-        return jsonify({"error": str(exc)}), 500
+        logging.getLogger(__name__).exception("Database error")
+        return jsonify({"error": "Database error — please try again."}), 500
 
 
 @email_bp.route("/api/email-settings/test", methods=["POST"])

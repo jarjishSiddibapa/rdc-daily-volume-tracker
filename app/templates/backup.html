@@ -203,7 +203,7 @@ function renderTimeChips() {
         chip.innerHTML =
             `<span class="material-icons-round" style="font-size:14px">schedule</span>
              ${fmtAmPm(t)}
-             <button class="time-chip-remove" title="Remove" onclick="removeBackupTime('${t}')">
+             <button class="time-chip-remove" title="Remove" onclick="removeBackupTime(${jsAttr(t)})">
                  <span class="material-icons-round" style="font-size:15px">close</span>
              </button>`;
         wrap.insertBefore(chip, empty);
@@ -363,7 +363,7 @@ async function loadHistory() {
                     </a>
                     <button class="btn btn-sm"
                         style="background:var(--accent-red);border-color:var(--accent-red);color:#fff"
-                        onclick="deleteBackup('${escHtml(b.filename)}')" title="Delete">
+                        onclick="deleteBackup(${jsAttr(b.filename)})" title="Delete">
                         <span class="material-icons-round">delete</span>
                     </button>
                 </td>

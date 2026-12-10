@@ -178,7 +178,8 @@ def api_submit_daily_volume():
         db.session.commit()
     except Exception as exc:
         db.session.rollback()
-        return jsonify({"error": f"Database error: {str(exc)}"}), 500
+        logging.getLogger(__name__).exception("Database error")
+        return jsonify({"error": "Database error — please try again."}), 500
 
     # Batch recalculate monthly volumes — far fewer queries than per-entry calls
     recalc_warning = None

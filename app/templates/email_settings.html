@@ -298,7 +298,7 @@ async function testConnection() {
         if (resp.success) {
             result.innerHTML = '<span style="color:var(--accent-green);">✓ Connection successful</span>';
         } else {
-            result.innerHTML = `<span style="color:var(--accent-red);">✗ ${resp.message}</span>`;
+            result.innerHTML = `<span style="color:var(--accent-red);">✗ ${escHtml(resp.message)}</span>`;
         }
     } catch (err) {
         result.innerHTML = '<span style="color:var(--accent-red);">✗ Test failed</span>';

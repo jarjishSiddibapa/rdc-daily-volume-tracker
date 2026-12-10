@@ -377,7 +377,8 @@ def api_upload_employee_details():
         db.session.commit()
     except Exception as exc:
         db.session.rollback()
-        return jsonify({"error": f"Database error: {exc}"}), 500
+        logging.getLogger(__name__).exception("Database error")
+        return jsonify({"error": "Database error — please try again."}), 500
 
     log_action("employee_details_bulk_upload", {
         "updated":      updated,

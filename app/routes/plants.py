@@ -1,5 +1,6 @@
 """Plant management CRUD routes — admin only."""
 
+import logging
 from flask import Blueprint, render_template, jsonify, request, send_file
 
 from app import db
@@ -66,7 +67,8 @@ def api_add_plant():
         invalidate_report_cache()
     except Exception as exc:
         db.session.rollback()
-        return jsonify({"error": str(exc)}), 500
+        logging.getLogger(__name__).exception("Database error")
+        return jsonify({"error": "Database error — please try again."}), 500
 
     log_action("plant_create", {"plant_code": plant_code, "name": plant.daily_tracker_name})
     db.session.commit()
@@ -105,7 +107,8 @@ def api_update_plant(plant_code):
         invalidate_report_cache()
     except Exception as exc:
         db.session.rollback()
-        return jsonify({"error": str(exc)}), 500
+        logging.getLogger(__name__).exception("Database error")
+        return jsonify({"error": "Database error — please try again."}), 500
 
     log_action("plant_update", {
         "plant_code": plant_code,
@@ -135,7 +138,8 @@ def api_delete_plant(plant_code):
         invalidate_report_cache()
     except Exception as exc:
         db.session.rollback()
-        return jsonify({"error": str(exc)}), 500
+        logging.getLogger(__name__).exception("Database error")
+        return jsonify({"error": "Database error — please try again."}), 500
 
     log_action("plant_delete", {"plant_code": plant_code})
     db.session.commit()
@@ -165,7 +169,8 @@ def api_reorder_plants():
         invalidate_report_cache()
     except Exception as exc:
         db.session.rollback()
-        return jsonify({"error": str(exc)}), 500
+        logging.getLogger(__name__).exception("Database error")
+        return jsonify({"error": "Database error — please try again."}), 500
 
     log_action("plant_reorder", {"region": region, "order": order})
     db.session.commit()

@@ -57,10 +57,15 @@ function showToast(message, type = 'info') {
     toast.className = `toast ${type}`;
     const icons = { success: 'check_circle', error: 'error', info: 'info', warning: 'warning' };
     // Use escHtml for message to prevent HTML injection from server error strings
-    const iconEl = document.createElement('span');
-    iconEl.className = 'material-icons-round';
-    iconEl.textContent = icons[type] || 'info';
-    toast.appendChild(iconEl);
+    if (type === 'success') {
+        toast.insertAdjacentHTML('beforeend',
+            '<svg class="fx-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
+    } else {
+        const iconEl = document.createElement('span');
+        iconEl.className = 'material-icons-round';
+        iconEl.textContent = icons[type] || 'info';
+        toast.appendChild(iconEl);
+    }
     const msgEl = document.createElement('span');
     msgEl.textContent = message;
     toast.appendChild(msgEl);
@@ -93,9 +98,11 @@ function showConfirm(message, title = 'Confirm Action', okLabel = 'Delete') {
 
         msgEl.textContent   = message;
         titleEl.textContent = title;
-        okBtn.textContent   = okLabel;
+        const release = DVTFx.armConfirm(okBtn, okLabel, /^delete/i.test(okLabel),
+            () => window._dvtConfirmResolve && window._dvtConfirmResolve(true));
 
         window._dvtConfirmResolve = (result) => {
+            release(); // a hold still running must not fire after closing
             overlay.classList.remove('show');
             window._dvtConfirmResolve = null;
             resolve(result);
@@ -474,6 +481,10 @@ async function syncERP() {
     if (syncBtn) {
         syncBtn.classList.add('syncing');
     }
+    const actionBtn = document.getElementById('syncErpBtn');
+    if (actionBtn) actionBtn.disabled = true;
+    DVTFx.morph(actionBtn, 'sync', 'Syncing with ERP…');
+    let outcome = ['error_outline', 'Sync failed'];
     showToast('Syncing with ERP...', 'info');
     try {
         const result = await apiCall('/api/sync-erp', { method: 'POST' });
@@ -486,6 +497,7 @@ async function syncERP() {
             ? ` Inactive but producing: ${inactive.map(p => p.plant_code).join(', ')}.`
             : '';
         showToast(`ERP Sync complete: ${result.synced_daily} daily entries, ${result.synced_monthly} monthly - ${(result.months || []).join(', ')}.${newPlantText}${inactiveText}`, 'success');
+        outcome = ['check_circle', `Synced ${result.synced_daily} entries`];
         // Reload dashboard if on that page
         if (typeof loadDashboard === 'function' && document.getElementById('dashboardBody')) {
             loadDashboard({ force: true });
@@ -494,6 +506,11 @@ async function syncERP() {
         showToast('ERP Sync failed. Oracle may be unreachable.', 'error');
     } finally {
         if (syncBtn) syncBtn.classList.remove('syncing');
+        DVTFx.morph(actionBtn, ...outcome);
+        setTimeout(() => {
+            DVTFx.morph(actionBtn, 'cloud_sync', 'Sync ERP');
+            if (actionBtn) actionBtn.disabled = false;
+        }, 2600);
     }
 }
 
@@ -577,6 +594,8 @@ function renderDashboard(data) {
 
     // Table
     renderReportTable('dashboardBody', data);
+    DVTFx.setReport(data);
+    DVTFx.settleKpis();
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -637,6 +656,8 @@ function renderReportPage(data) {
 
     // Table
     renderReportTable('reportBody', data);
+    DVTFx.setReport(data);
+    DVTFx.settleKpis();
 }
 
 // ── Shared report table renderer ──────────────────────────────────────────────

@@ -1,0 +1,159 @@
+/* Interface effects. Loaded after style.css; see static/js/fx.js. */
+
+/* Raised buttons that sink when pressed */
+.btn-primary, .btn-success { --edge: #1e40af; }
+.btn-success { --edge: #047857; }
+.btn-primary:not(:disabled), .btn-success:not(:disabled) {
+    box-shadow: 0 3px 0 var(--edge), var(--shadow-sm);
+    margin-bottom: 3px;
+}
+.btn-primary:hover:not(:disabled), .btn-success:hover:not(:disabled) {
+    box-shadow: 0 4px 0 var(--edge), var(--shadow-sm);
+}
+.btn-primary:active:not(:disabled), .btn-success:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 var(--edge);
+    transition-duration: 60ms;
+}
+
+/* Hold to delete */
+.btn-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; }
+.btn-hold::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 160ms ease-out;
+}
+.btn-hold.is-holding::after { transform: scaleX(1); transition: transform 1200ms linear; }
+.btn-hold > span { position: relative; z-index: 1; }
+
+/* Faded scroll edges */
+.fx-fade-x {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+.fx-fade-y {
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+
+/* Upload area during a file drag */
+.upload-area { transition: transform 120ms ease-out, border-color 150ms ease, background-color 150ms ease; }
+.upload-area.is-inviting { border-color: var(--accent-blue); border-style: dashed; }
+.upload-area.is-over { background: rgba(var(--accent-blue-rgb), 0.12); border-style: solid; }
+
+/* Success tick that draws itself */
+.fx-tick { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fx-tick path { stroke-dasharray: 24; animation: fx-draw 420ms 120ms ease-out both; }
+@keyframes fx-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
+/* Daily volume slip */
+.slip-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+    overflow-y: auto;
+    background: rgba(2, 6, 18, 0.72);
+}
+.slip-machine { width: min(360px, 100%); height: max-content; margin: auto 0; }
+.slip-bar {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px 16px;
+    border: 1px solid var(--border-hover);
+    border-radius: 14px 14px 8px 8px;
+    background: var(--bg-card-solid);
+    color: var(--text-primary);
+    box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.45);
+}
+.slip-status { flex: 1; font-size: 0.8rem; color: var(--text-secondary); }
+.slip-lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-orange); animation: fx-blink 0.5s steps(2, start) infinite; }
+.slip-lamp.ready { background: var(--accent-green); animation: none; }
+@keyframes fx-blink { to { opacity: 0.25; } }
+
+.slip-mouth { margin: -6px 14px 0; overflow: hidden; }
+.slip-paper {
+    padding: 22px 18px 30px;
+    background: #fbfaf5;
+    color: #1c1b17;
+    font: 12px/1.6 ui-monospace, Consolas, "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
+    animation: fx-feed 1.7s steps(28, end) both;
+    /* torn lower edge */
+    -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat;
+    mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 51% repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat;
+}
+@keyframes fx-feed { from { transform: translateY(-100%); } to { transform: none; } }
+.slip-paper header { display: flex; flex-direction: column; align-items: center; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed #8a877c; }
+.slip-paper header strong { font-size: 15px; }
+.slip-paper h4 { margin: 12px 0 4px; font: inherit; font-weight: 700; border-bottom: 1px dashed #8a877c; }
+.slip-line { display: flex; align-items: baseline; gap: 6px; }
+.slip-line i { flex: 1; border-bottom: 1px dotted #b3afa2; }
+.slip-line b { font-weight: 400; }
+.slip-line.strong, .slip-line.strong b { font-weight: 700; }
+.slip-paper table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+.slip-paper th, .slip-paper td { padding: 1px 0 1px 6px; text-align: right; font-weight: 400; }
+.slip-paper th:first-child, .slip-paper td:first-child { padding-left: 0; text-align: left; }
+.slip-paper th { font-weight: 700; }
+.slip-paper footer { margin-top: 12px; text-align: center; color: #5f5c52; }
+
+/* Target seal on the slip */
+.slip-seal {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: max-content;
+    margin: 14px auto 0;
+    padding: 6px 18px;
+    border: 3px double currentColor;
+    border-radius: 8px;
+    transform: rotate(-5deg);
+    animation: fx-press 260ms 1.75s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.slip-seal strong { font-size: 16px; }
+.slip-seal.good { color: #047857; }
+.slip-seal.watch { color: #a16207; }
+.slip-seal.low { color: #b91c1c; }
+.slip-seal.shine::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgba(120, 220, 255, .55) 45%, rgba(255, 170, 230, .55) 52%, rgba(255, 230, 140, .55) 58%, transparent 72%);
+    transform: translateX(-100%);
+    animation: fx-sweep 1.1s 2.1s ease-in-out 2;
+}
+@keyframes fx-press { from { opacity: 0; transform: rotate(-5deg) scale(1.8); } to { opacity: 1; transform: rotate(-5deg) scale(1); } }
+@keyframes fx-sweep { to { transform: translateX(100%); } }
+
+@media (max-width: 420px) {
+    .slip-bar { flex-wrap: wrap; }
+    .slip-status { flex-basis: calc(100% - 24px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slip-paper, .slip-seal, .slip-seal.shine::after, .slip-lamp, .fx-tick path { animation: none; }
+}
+
+/* Printing from the slip prints the slip alone */
+@media print {
+    body.printing-slip > *:not(.slip-overlay) { display: none !important; }
+    body.printing-slip { background: #fff !important; }
+    body.printing-slip .slip-overlay { position: static; display: block; width: 100%; padding: 0; background: none; overflow: visible; }
+    body.printing-slip .slip-machine { width: 80mm; margin: 0 auto; }
+    body.printing-slip .slip-bar { display: none; }
+    body.printing-slip .slip-mouth { margin: 0; overflow: visible; }
+    body.printing-slip .slip-paper { background: #fff; animation: none; -webkit-mask: none; mask: none; }
+    body.printing-slip .slip-seal { animation: none; }
+    body.printing-slip .slip-seal::after { display: none; }
+}

@@ -22,6 +22,7 @@
         rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
     <link rel="stylesheet" href="{{ static_asset('css/style.css') }}">
+    <link rel="stylesheet" href="{{ static_asset('css/fx.css') }}">
     {% if _uses_flatpickr %}
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <link rel="stylesheet" id="fpThemeLink" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/light.css">
@@ -183,7 +184,7 @@
             <p id="confirmMessage">Are you sure you want to proceed?</p>
             <div class="confirm-actions">
                 <button class="btn btn-outline btn-sm" id="confirmCancelBtn" onclick="window._dvtConfirmResolve&&window._dvtConfirmResolve(false)">Cancel</button>
-                <button class="btn btn-sm" id="confirmOkBtn" onclick="window._dvtConfirmResolve&&window._dvtConfirmResolve(true)" style="background:var(--accent-red);border-color:var(--accent-red);color:#fff;">Delete</button>
+                <button type="button" class="btn btn-sm" id="confirmOkBtn" style="background:var(--accent-red);border-color:var(--accent-red);color:#fff;">Delete</button>
             </div>
         </div>
     </div>
@@ -220,6 +221,7 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/index.js"></script>
     {% endif %}
     <script src="{{ static_asset('js/app.js') }}"></script>
+    <script src="{{ static_asset('js/fx.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 

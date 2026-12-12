@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Zero Volume Alert{% endblock %}
+{% block title %}Zero Volume Alert - Daily Volume Tracker{% endblock %}
+{% block page_title %}Zero Volume Alert{% endblock %}
 {% block content %}
 <div class="page-header">
-    <h1>ZERO VOLUME ALERT</h1>
     <p class="page-subtitle">Alert for active plants with zero production yesterday</p>
 </div>
 
@@ -15,14 +15,14 @@
         </div>
         <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
             <div class="form-group">
-                <label>Gmail Address</label>
+                <label for="smtpEmail">Gmail Address</label>
                 <input type="email" id="smtpEmail" class="form-control" placeholder="your-email@gmail.com" />
             </div>
             <div class="form-group">
-                <label>App Password</label>
+                <label for="smtpPassword">App Password</label>
                 <div style="display:flex;gap:8px;">
                     <input type="password" id="smtpPassword" class="form-control" placeholder="Enter app password" style="flex:1;" />
-                    <button class="btn btn-outline btn-sm" onclick="togglePw()" title="Show / Hide" style="min-width:40px;">
+                    <button class="btn btn-outline btn-sm" onclick="togglePw()" title="Show / Hide" aria-label="Show or hide password" style="min-width:40px;">
                         <span class="material-icons-round" id="pwToggleIcon">visibility</span>
                     </button>
                 </div>
@@ -44,11 +44,11 @@
         </div>
         <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
             <div class="form-group">
-                <label>To (comma-separated)</label>
+                <label for="toAddresses">To (comma-separated)</label>
                 <textarea id="toAddresses" class="form-control" rows="3" placeholder="recipient1@company.com"></textarea>
             </div>
             <div class="form-group">
-                <label>CC (comma-separated)</label>
+                <label for="ccAddresses">CC (comma-separated)</label>
                 <textarea id="ccAddresses" class="form-control" rows="3" placeholder="cc1@company.com"></textarea>
             </div>
         </div>
@@ -61,7 +61,7 @@
         </div>
         <div class="card-body">
             <div class="form-group">
-                <label>Signature (HTML supported)</label>
+                <label for="signatureHtml">Signature (HTML supported)</label>
                 <textarea id="signatureHtml" class="form-control" rows="5" placeholder="<b>Regards,</b><br>Your Name"></textarea>
             </div>
         </div>
@@ -74,15 +74,15 @@
         </div>
         <div class="card-body" style="display:flex;flex-direction:column;gap:16px;">
             <div style="display:flex;align-items:center;gap:12px;">
-                <label class="switch"><input type="checkbox" id="isEnabled" /><span class="slider"></span></label>
+                <label class="switch"><input type="checkbox" id="isEnabled" aria-label="Enable zero volume alert" /><span class="slider"></span></label>
                 <span style="font-size:0.9rem;">Enable zero volume alert</span>
             </div>
             <div style="display:flex;align-items:center;gap:12px;">
-                <label class="switch"><input type="checkbox" id="zvIncludeEmpDetails" /><span class="slider"></span></label>
+                <label class="switch"><input type="checkbox" id="zvIncludeEmpDetails" aria-label="Include Employee and TM Details columns" /><span class="slider"></span></label>
                 <span style="font-size:0.9rem;">Include Employee &amp; TM Details columns</span>
             </div>
             <div class="form-group">
-                <label>Schedule Times (IST)</label>
+                <label for="newAlertTime">Schedule Times (IST)</label>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                     <input type="time" id="newAlertTime" class="form-control" style="width:130px;" value="18:00" />
                     <button class="btn btn-primary btn-sm" onclick="addTime('alert')" style="white-space:nowrap;">
@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (d.has_password) document.getElementById('passwordHint').textContent = '✓ Password saved. Leave blank to keep.';
         _times = (d.alert_times || '18:00').split(',').map(t => t.trim()).filter(Boolean);
         renderTimes('alertTimesList', _times, 'alert');
-    } catch { showToast('Failed to load settings', 'error'); }
+    } catch { /* apiCall has already shown the reason */ }
 });
 
 function togglePw() {
@@ -149,7 +149,7 @@ async function testConnection() {
     const btn = document.getElementById('testBtn'), res = document.getElementById('testResult');
     btn.disabled = true; btn.innerHTML = '<span class="material-icons-round spin" style="font-size:16px;">autorenew</span> Testing...';
     try {
-        const r = await apiCall('/api/email-settings/test', { method:'POST', headers:{'Content-Type':'application/json'},
+        const r = await apiCall('/api/email-settings/test', { method:'POST', dvtTimeoutMs: 60000, headers:{'Content-Type':'application/json'},
             body: JSON.stringify({ smtp_email: document.getElementById('smtpEmail').value.trim(), smtp_password: document.getElementById('smtpPassword').value.trim(), smtp_host:'smtp.gmail.com', smtp_port:587 }) });
         res.innerHTML = r.success ? '<span style="color:var(--accent-green);">✓ Connection successful</span>' : `<span style="color:var(--accent-red);">✗ ${escHtml(r.message)}</span>`;
     } catch { res.innerHTML = '<span style="color:var(--accent-red);">✗ Failed</span>'; }
@@ -183,9 +183,9 @@ async function sendNow(url, btnId) {
     const btn = document.getElementById(btnId);
     btn.disabled = true; btn.innerHTML = '<span class="material-icons-round spin" style="font-size:16px;">autorenew</span> Sending...';
     try {
-        const r = await apiCall(url, { method:'POST', headers:{'Content-Type':'application/json'} });
+        const r = await apiCall(url, { method:'POST', headers:{'Content-Type':'application/json'}, dvtTimeoutMs: 120000 });
         showToast(r.message, r.success ? 'success' : 'error');
-    } catch { showToast('Send failed', 'error'); }
+    } catch { /* apiCall has already shown the reason */ }
     finally { btn.disabled = false; btn.innerHTML = '<span class="material-icons-round" style="font-size:16px;">send</span> Send Now (Test)'; }
 }
 
@@ -195,7 +195,7 @@ function renderTimes(containerId, arr, prefix) {
         const h = parseInt(t.split(':')[0]), m = t.split(':')[1];
         const label = `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
         const tag = document.createElement('span'); tag.className = 'time-tag';
-        tag.innerHTML = `<span class="material-icons-round" style="font-size:14px;">schedule</span> ${label} <button onclick="removeTime('${prefix}',${i})">✕</button>`;
+        tag.innerHTML = `<span class="material-icons-round" style="font-size:14px;">schedule</span> ${label} <button type="button" aria-label="Remove ${label}" onclick="removeTime('${prefix}',${i})">✕</button>`;
         c.appendChild(tag);
     });
 }

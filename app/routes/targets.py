@@ -1,6 +1,7 @@
 """Monthly target management routes."""
 
 import logging
+import math
 from datetime import date, datetime
 
 from flask import Blueprint, render_template, jsonify, request, send_file
@@ -241,6 +242,10 @@ def api_update_targets():
         try:
             target_value = float(entry.get("target_volume", 0))
         except (ValueError, TypeError):
+            errors.append(f"{plant_code}: invalid target value")
+            continue
+
+        if not math.isfinite(target_value):
             errors.append(f"{plant_code}: invalid target value")
             continue
 

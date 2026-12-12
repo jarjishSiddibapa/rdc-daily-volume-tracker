@@ -43,11 +43,11 @@
         <div class="modal-body">
             <input type="hidden" id="editingRegionId">
             <div class="form-group">
-                <label>Area Name *</label>
+                <label for="modalRegionName">Area Name *</label>
                 <input type="text" class="form-control" id="modalRegionName" placeholder="e.g., DELHI NCR">
             </div>
             <div class="form-group">
-                <label>Display Order</label>
+                <label for="modalRegionOrder">Display Order</label>
                 <input type="number" class="form-control" id="modalRegionOrder" placeholder="e.g., 1" min="1">
             </div>
         </div>
@@ -89,23 +89,23 @@ async function loadRegions() {
         }
 
         let html = '';
-        for (const r of regions) {
+        for (const [i, r] of regions.entries()) {
             const cnt = _plantCounts[r.name] || 0;
-            html += `<tr>
+            html += `<tr data-id="${r.id}">
                 <td class="text-center"><span class="badge badge-blue">${r.display_order}</span></td>
                 <td><strong>${escHtml(r.name)}</strong></td>
                 <td class="text-center">${cnt}</td>
-                <td class="text-center">
-                    <button class="btn btn-outline btn-xs" onclick="editRegion(${r.id}, ${jsAttr(r.name)}, ${r.display_order})" title="Edit">
+                <td class="text-center" style="white-space:nowrap;">
+                    <button class="btn btn-outline btn-xs" onclick="editRegion(${r.id}, ${jsAttr(r.name)}, ${r.display_order})" title="Edit" aria-label="Edit ${escHtml(r.name)}">
                         <span class="material-icons-round" style="font-size:16px;">edit</span>
                     </button>
-                    <button class="btn btn-outline btn-xs" onclick="moveRegion(${r.id}, 'up')" title="Move Up" style="margin-left:4px;">
+                    <button class="btn btn-outline btn-xs" onclick="moveRegion(${r.id}, 'up')" data-move="up" title="Move Up" aria-label="Move ${escHtml(r.name)} up" style="margin-left:4px;"${i === 0 ? ' disabled' : ''}>
                         <span class="material-icons-round" style="font-size:16px;">arrow_upward</span>
                     </button>
-                    <button class="btn btn-outline btn-xs" onclick="moveRegion(${r.id}, 'down')" title="Move Down" style="margin-left:4px;">
+                    <button class="btn btn-outline btn-xs" onclick="moveRegion(${r.id}, 'down')" data-move="down" title="Move Down" aria-label="Move ${escHtml(r.name)} down" style="margin-left:4px;"${i === regions.length - 1 ? ' disabled' : ''}>
                         <span class="material-icons-round" style="font-size:16px;">arrow_downward</span>
                     </button>
-                    <button class="btn btn-outline btn-xs" onclick="deleteRegion(${r.id}, ${jsAttr(r.name)})" title="Delete" style="margin-left:4px;color:var(--accent-red);">
+                    <button class="btn btn-outline btn-xs" onclick="deleteRegion(${r.id}, ${jsAttr(r.name)})" title="Delete" aria-label="Delete ${escHtml(r.name)}" style="margin-left:4px;color:var(--accent-red);">
                         <span class="material-icons-round" style="font-size:16px;">delete</span>
                     </button>
                 </td>
@@ -180,25 +180,53 @@ async function deleteRegion(id, name) {
     } catch {}
 }
 
+let _moving = false;
+
 async function moveRegion(id, direction) {
-    // Get current order, swap with neighbor
-    const data = await apiCall('/api/regions');
-    const regions = data.regions;
-    const idx = regions.findIndex(r => r.id === id);
-    if (idx < 0) return;
+    if (_moving) return; // a second click would swap against stale order
+    _moving = true;
+    try {
+        // Get current order, swap with neighbor
+        const { regions } = await apiCall('/api/regions');
+        const idx = regions.findIndex(r => r.id === id);
+        const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (idx < 0 || swapIdx < 0 || swapIdx >= regions.length) return;
 
-    const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (swapIdx < 0 || swapIdx >= regions.length) return;
+        const order = regions.map(r => r.id);
+        [order[idx], order[swapIdx]] = [order[swapIdx], order[idx]];
 
-    // Swap display_order
-    const order = regions.map(r => r.id);
-    [order[idx], order[swapIdx]] = [order[swapIdx], order[idx]];
+        await apiCall('/api/regions/reorder', {
+            method: 'PUT', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ order }),
+        });
 
-    await apiCall('/api/regions/reorder', {
-        method: 'PUT', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ order }),
+        const before = _rowTops();
+        await loadRegions();
+        _slideRows(before);
+        const row = document.querySelector(`#regionsBody tr[data-id="${id}"]`);
+        const button = row?.querySelector(`[data-move="${direction}"]:not([disabled])`)
+            || row?.querySelector('[data-move]:not([disabled])');
+        button?.focus();
+    } catch {
+        // apiCall has already shown the reason
+    } finally {
+        _moving = false;
+    }
+}
+
+const _rowTops = () => new Map([...document.querySelectorAll('#regionsBody tr[data-id]')]
+    .map(row => [row.dataset.id, row.getBoundingClientRect().top]));
+
+// Rows glide from where they were to where they are now.
+function _slideRows(before) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll('#regionsBody tr[data-id]').forEach(row => {
+        const from = before.get(row.dataset.id);
+        const delta = from === undefined ? 0 : from - row.getBoundingClientRect().top;
+        if (delta) row.animate(
+            [{ transform: `translateY(${delta}px)` }, { transform: 'none' }],
+            { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
     });
-    loadRegions();
 }
 </script>
 {% endblock %}

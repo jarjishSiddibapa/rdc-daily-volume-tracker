@@ -4,6 +4,9 @@
 
 /* ── CSS Variables ──────────────────────────────────────────────────────────── */
 :root {
+    /* Fill for inset controls: switch tracks, settings fields, chip trays */
+    --bg-tertiary: #1b2444;
+    --surface: var(--bg-input);
     --bg-primary: #06080f;
     --bg-secondary: #0b0f1d;
     --bg-card: rgba(18, 26, 52, 0.72);
@@ -93,6 +96,7 @@
    Crafted as its own identity, not an inverted dark mode: warm-white surfaces,
    soft indigo-tinted ambient shadows (never flat black), gentle depth. ──────── */
 [data-theme="light"] {
+    --bg-tertiary: #e3e9f3;
     --bg-primary: #eef1f7;
     --bg-secondary: #ffffff;
     --bg-card: rgba(255, 255, 255, 0.88);
@@ -475,6 +479,14 @@ a:hover {
     font-size: 0.85rem;
     cursor: pointer;
     transition: var(--transition-ui);
+}
+
+button.sync-status {
+    width: 100%;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    text-align: left;
 }
 
 .sync-status:hover {
@@ -1426,8 +1438,17 @@ select.form-control {
     display: inline-block;
 }
 
+/* Invisible but still focusable, so the switch works from the keyboard */
 .toggle input {
-    display: none;
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.toggle input:focus-visible + .toggle-slider {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
 }
 
 .toggle-slider {
@@ -1550,24 +1571,81 @@ select.form-control {
     }
 }
 
+/* "backwards", not "both": a finished animation must not keep a transform on
+   these blocks, or it traps fixed-position children and sticky headers. */
 .content-wrapper>* {
-    animation: fadeInUp 0.4s ease-out both;
-}
-
-.content-wrapper>*:nth-child(1) {
-    animation-delay: 0.05s;
+    animation: fadeInUp 0.28s ease-out backwards;
 }
 
 .content-wrapper>*:nth-child(2) {
-    animation-delay: 0.1s;
+    animation-delay: 0.04s;
 }
 
 .content-wrapper>*:nth-child(3) {
-    animation-delay: 0.15s;
+    animation-delay: 0.08s;
 }
 
 .content-wrapper>*:nth-child(4) {
-    animation-delay: 0.2s;
+    animation-delay: 0.12s;
+}
+
+/* ── Dialogs open with a short fade and lift ────────────────────────────────── */
+/* Keyframes, because a transition cannot start from display:none. */
+.modal-overlay.show { animation: dvtFade 0.18s ease backwards; }
+.modal-overlay.show .modal { animation: dvtModalIn 0.32s cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+
+@keyframes dvtFade { from { opacity: 0; } }
+@keyframes dvtModalIn { from { opacity: 0; transform: translateY(14px) scale(0.95); } }
+
+/* ── Small feedback animations ──────────────────────────────────────────────── */
+.spin { animation: spin 0.9s linear infinite; }
+
+.data-table tr.row-saved td { animation: dvtRowSaved 1.6s ease-out; }
+@keyframes dvtRowSaved {
+    0%, 30% { background-color: rgba(16, 185, 129, 0.24); }
+}
+
+.time-chip,
+.time-tag { animation: dvtPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+@keyframes dvtPop { from { opacity: 0; transform: scale(0.6); } }
+
+.data-table tbody { transition: opacity 0.15s ease; }
+.data-table tbody.is-refreshing { opacity: 0.55; }
+
+/* A target that was edited and not yet saved */
+.target-display.is-changed { color: var(--accent-orange); font-weight: 700; }
+.target-display.is-changed::after { content: ' •'; }
+
+/* ── Targets month banner ───────────────────────────────────────────────────── */
+.month-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    --tone: var(--accent-blue);
+    background: color-mix(in srgb, var(--tone) 12%, transparent);
+}
+.month-banner.is-next { --tone: var(--accent-orange); }
+.month-banner-icon { font-size: 22px; color: var(--tone); }
+.month-banner-sub {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.month-banner-label { font-size: 1.25rem; font-weight: 800; color: var(--text-primary); }
+.month-banner-tag {
+    margin-left: 4px;
+    padding: 3px 10px;
+    border: 1px solid var(--tone);
+    border-radius: 20px;
+    color: var(--tone);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 
 /* ── Responsive ─────────────────────────────────────────────────────────────── */
@@ -1642,7 +1720,7 @@ select.form-control {
     }
 
     .top-bar {
-        padding: 0 16px;
+        padding: 8px 16px;
         gap: 8px;
     }
 
@@ -1681,8 +1759,13 @@ select.form-control {
 
     .modal { margin: 12px; max-width: calc(100vw - 24px) !important; }
 
-    .top-bar { padding: 0 12px; gap: 6px; }
-    .top-bar-title h2 { font-size: 0.95rem; max-width: 150px; }
+    .top-bar { padding: 8px 12px; gap: 6px; }
+    .top-bar-title h2 { font-size: 0.95rem; max-width: calc(100vw - 110px); }
+
+    /* A page with its own controls gives them a full row under the title */
+    .top-bar-actions:has(> :nth-child(2)) { flex-basis: 100%; justify-content: flex-start; }
+    .top-bar-actions:has(> :nth-child(2)) .theme-toggle { margin-left: auto; }
+    .top-bar-actions .form-control { flex: 1 1 130px; width: auto !important; min-width: 0; }
 
     .btn { padding: 7px 12px; font-size: 0.8rem; }
     .btn-sm { padding: 5px 9px; font-size: 0.75rem; }
@@ -1696,7 +1779,6 @@ select.form-control {
 
     .content-wrapper { padding: 8px; }
 
-    .top-bar-title h2 { max-width: 120px; }
 
     .sidebar { width: 85vw; max-width: 280px; }
 }
@@ -2419,3 +2501,6 @@ summary:focus-visible,
 
 .table-skeleton span:nth-child(2) { width: 84%; }
 .table-skeleton span:nth-child(3) { width: 62%; }
+
+/* keyboard focus ring for the on/off switches on the email pages */
+.switch input:focus-visible+.slider { outline: 2px solid var(--accent-blue); outline-offset: 2px; }

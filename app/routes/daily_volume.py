@@ -1,6 +1,7 @@
 """Daily volume entry routes (manual entry + bulk)."""
 
 import logging
+import math
 from datetime import date, datetime, timedelta
 
 import pytz
@@ -13,7 +14,7 @@ from app.models import Plant, PlantDailyVolume, UserPlantAccess
 from app.decorators import manual_entry_required
 from app.services.audit import log_action
 from app.services.volume_helpers import recalc_monthly_volumes_batch
-from app.services.report_generator import invalidate_report_cache
+from app.services.report_generator import get_region_order, invalidate_report_cache
 
 _IST = pytz.timezone('Asia/Kolkata')
 _logger = logging.getLogger(__name__)
@@ -50,6 +51,11 @@ def api_manual_plants():
             .order_by(Plant.region, Plant.daily_tracker_name)
             .all()
         )
+    # Same order as the Areas page and the reports
+    rank = {name: i for i, name in enumerate(get_region_order())}
+    plants.sort(key=lambda p: (rank.get(p.region, len(rank)), p.region or "",
+                               p.display_order or 0, p.daily_tracker_name or ""))
+
     date_str = request.args.get("date")
     entry_date = None
     if date_str:
@@ -131,6 +137,10 @@ def api_submit_daily_volume():
         try:
             volume = float(volume or 0)
         except (ValueError, TypeError):
+            errors.append(f"{plant_code}: invalid volume")
+            continue
+
+        if not math.isfinite(volume):
             errors.append(f"{plant_code}: invalid volume")
             continue
 
@@ -221,6 +231,7 @@ def api_get_daily_volumes(plant_code):
     """Get daily volumes for a plant. Supports ?days=N (last N days) or ?month=YYYY-MM."""
     days_param = request.args.get("days", type=int)
     if days_param:
+        days_param = max(1, min(days_param, 366))  # an absurd value used to crash
         end_date   = date.today()
         start_date = end_date - timedelta(days=days_param - 1)
         volumes = (

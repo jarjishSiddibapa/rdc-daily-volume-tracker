@@ -5,10 +5,10 @@
 {% block top_actions %}
 <div class="table-search-wrap">
     <span class="material-icons-round">search</span>
-    <input type="text" class="form-control" id="plantSearch" style="width:180px;" placeholder="Search plants…"
+    <input type="text" class="form-control" id="plantSearch" aria-label="Search plants" style="width:180px;" placeholder="Search plants…"
         oninput="_applyPlantsFilter()">
 </div>
-<select class="form-control" id="regionFilter" style="width: 180px;" onchange="_applyPlantsFilter()">
+<select class="form-control" id="regionFilter" aria-label="Filter by area" style="width: 180px;" onchange="_applyPlantsFilter()">
     <option value="">All Areas</option>
 </select>
 <button class="btn btn-outline btn-sm" onclick="downloadPlants()">
@@ -67,7 +67,7 @@
         <div class="modal-body" style="padding-bottom:8px;">
             <div class="form-group" style="margin-bottom:16px;">
                 <label>Area</label>
-                <select class="form-control" id="reorderRegionSel" onchange="loadReorderList()">
+                <select class="form-control" id="reorderRegionSel" data-no-dirty aria-label="Area" onchange="loadReorderList()">
                     <option value="">Pick an area</option>
                 </select>
             </div>
@@ -94,20 +94,20 @@
         <div class="modal-body">
             <input type="hidden" id="editingPlantCode">
             <div class="form-group">
-                <label>Plant Code *</label>
+                <label for="modalPlantCode">Plant Code *</label>
                 <input type="text" class="form-control" id="modalPlantCode" placeholder="e.g., BG1">
             </div>
             <div class="form-group">
-                <label>Tracker Name</label>
+                <label for="modalTrackerName">Tracker Name</label>
                 <input type="text" class="form-control" id="modalTrackerName" placeholder="e.g., BG-Mysore Road">
             </div>
             <div class="form-group">
-                <label>ERP Name</label>
+                <label for="modalErpName">ERP Name</label>
                 <input type="text" class="form-control" id="modalErpName" placeholder="e.g., Banglore-2 RMC Plant">
             </div>
             <div class="form-group">
                 <label>Area</label>
-                <select class="form-control" id="modalRegion">
+                <select class="form-control" id="modalRegion" aria-label="Area">
                     <option value="">(No Area)</option>
                 </select>
             </div>

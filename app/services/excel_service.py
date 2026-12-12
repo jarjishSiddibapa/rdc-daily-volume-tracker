@@ -2,6 +2,7 @@
 
 import io
 import logging
+import math
 from datetime import date
 
 import pandas as pd
@@ -65,6 +66,10 @@ def parse_target_excel(file_stream, month_date: date) -> dict:
             target_value = float(row[target_col])
         except (ValueError, TypeError):
             # Region header rows have no numeric target — silently skip them
+            continue
+
+        # A blank cell reads as NaN: an area heading row, or a plant left empty
+        if not math.isfinite(target_value):
             continue
 
         if target_value < 0:

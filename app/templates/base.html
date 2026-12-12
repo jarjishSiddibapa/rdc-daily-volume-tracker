@@ -24,16 +24,17 @@
     <link rel="stylesheet" href="{{ static_asset('css/style.css') }}">
     <link rel="stylesheet" href="{{ static_asset('css/fx.css') }}">
     {% if _uses_flatpickr %}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <link rel="stylesheet" id="fpThemeLink" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/light.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/style.css">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+    <link rel="stylesheet" id="fpThemeLink" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/themes/dark.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/plugins/monthSelect/style.css">
     <script>
-        // Switch flatpickr theme immediately if dark mode is saved, before the
-        // rest of the page loads — prevents the calendar flashing the wrong theme.
+        // The app is dark unless light was chosen, so the calendar follows suit
+        // before anything paints.
         (function () {
-            if (localStorage.getItem('dvt-theme') === 'dark') {
+            if (localStorage.getItem('dvt-theme') === 'light') {
                 document.getElementById('fpThemeLink').href =
-                    'https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css';
+                    'https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/themes/light.css';
             }
         })();
     </script>
@@ -122,10 +123,12 @@
             {% endif %}
         </nav>
         <div class="sidebar-footer">
-            <div class="sync-status" id="syncStatus">
+            {% if current_user.role in ('admin', 'manual_entry') %}
+            <button type="button" class="sync-status" id="syncStatus">
                 <span class="material-icons-round">cloud_sync</span>
                 <span>ERP Sync</span>
-            </div>
+            </button>
+            {% endif %}
             <div class="user-info" style="padding: 10px 16px; border-top: 1px solid var(--border); margin-top: 4px;">
                 <div class="flex items-center justify-between">
                     <div style="min-width: 0;">
@@ -137,7 +140,7 @@
                             {{ current_user.role | replace('_', ' ') }}
                         </div>
                     </div>
-                    <a href="{{ url_for('auth.logout') }}" class="btn btn-outline btn-sm btn-icon" title="Logout" style="flex-shrink: 0;">
+                    <a href="{{ url_for('auth.logout') }}" class="btn btn-outline btn-sm btn-icon" title="Logout" aria-label="Log out" style="flex-shrink: 0;">
                         <span class="material-icons-round">logout</span>
                     </a>
                 </div>
@@ -156,7 +159,7 @@
             </div>
             <div class="top-bar-actions">
                 {% block top_actions %}{% endblock %}
-                <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">
+                <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode" aria-label="Toggle light or dark mode">
                     <span class="material-icons-round" id="themeIcon">light_mode</span>
                 </button>
             </div>
@@ -217,8 +220,8 @@
         })();
     </script>
     {% if _uses_flatpickr %}
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/plugins/monthSelect/index.js"></script>
     {% endif %}
     <script src="{{ static_asset('js/app.js') }}"></script>
     <script src="{{ static_asset('js/fx.js') }}"></script>

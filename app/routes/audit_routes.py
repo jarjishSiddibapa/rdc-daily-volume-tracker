@@ -20,7 +20,9 @@ VALID_ACTIONS = {
     "user_role_change", "user_deactivated", "user_reactivated",
     "user_password_changed", "user_plant_access_update",
     # Plants
-    "plant_create", "plant_update", "plant_delete", "plant_list_downloaded",
+    "plant_create", "plant_update", "plant_delete", "plant_list_downloaded", "plant_reorder",
+    # Backups
+    "backup_created", "backup_deleted", "backup_settings_update",
     # Regions
     "region_create", "region_update", "region_delete", "region_reorder",
     # Targets

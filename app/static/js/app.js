@@ -25,7 +25,13 @@ function fmtDateXL(value) {
 const FP_EXCEL_DATE = {
     altInput: true,
     altFormat: 'd-m-Y',
-    onReady: [(_sel, _str, fp) => { if (fp.altInput) fp.altInput.style.cssText = fp.input.style.cssText; }],
+    disableMobile: true, // the native phone picker would show MM/DD/YYYY
+    onReady: [(_sel, _str, fp) => {
+        if (!fp.altInput) return;
+        fp.altInput.style.cssText = fp.input.style.cssText;
+        const label = fp.input.getAttribute('aria-label');
+        if (label) fp.altInput.setAttribute('aria-label', label);
+    }],
 };
 
 // Same date plus local time: DD-MM-YYYY HH:MM.
@@ -121,6 +127,128 @@ function _confirmOverlayClick(e) {
 
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && window._dvtConfirmResolve) window._dvtConfirmResolve(false);
+});
+
+// ── Shared dialog behaviour ───────────────────────────────────────────────────
+// Every .modal-overlay gets the same keyboard and focus rules: focus moves into
+// the dialog, Tab stays inside it, Enter saves, and Esc or a click outside closes
+// it (asking first when something typed would be lost).
+function _openDialog() {
+    const open = document.querySelectorAll('.modal-overlay.show');
+    return open.length ? open[open.length - 1] : null;
+}
+
+// Grids that remember their loaded values compare against them; plain forms
+// count as changed once anything in them has been touched.
+function _dialogHasChanges(overlay) {
+    if (overlay.id === 'plantReorderModal') return _roHasChanges;
+    const tracked = [...overlay.querySelectorAll('input[data-orig]')];
+    if (tracked.length) return tracked.some(el => el.value !== el.dataset.orig);
+    return overlay.dataset.dirty === 'true';
+}
+
+async function requestCloseDialog(overlay) {
+    const closeBtn = overlay.querySelector('.modal-close');
+    if (!closeBtn) return;
+    if (_dialogHasChanges(overlay) && !(await showConfirm('What you changed in this window has not been saved.',
+        'Discard changes?', 'Discard'))) return;
+    closeBtn.click();
+}
+
+document.addEventListener('keydown', e => {
+    const overlay = _openDialog();
+    if (!overlay || document.getElementById('confirmOverlay')?.classList.contains('show')) return;
+
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation(); // or the confirm box we may open would see the same Esc
+        requestCloseDialog(overlay);
+    } else if (e.key === 'Enter' && overlay.contains(e.target) && !e.target.onkeydown &&
+        e.target.matches('input:not([type=search]):not([type=checkbox]):not([type=radio]):not([type=file]):not([data-no-dirty])')) {
+        e.preventDefault();
+        // In the 30-day grid Enter moves down a row, the way it does in Excel.
+        if (e.target.classList.contains('day-vol-input')) {
+            const rows = [...overlay.querySelectorAll('.day-vol-input')];
+            const next = rows[rows.indexOf(e.target) + 1];
+            if (next) { next.focus(); next.select(); }
+            return;
+        }
+        const save = overlay.querySelector('.modal-footer .btn-primary');
+        if (save && !save.disabled) {
+            _lastAction = { button: save, at: performance.now() }; // show the busy state
+            save.click();
+        }
+    } else if (e.key === 'Tab') {
+        const items = [...overlay.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')]
+            .filter(el => !el.disabled && el.offsetParent !== null);
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const inside = overlay.contains(document.activeElement);
+        if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+    }
+}, true);
+
+['input', 'change'].forEach(type => document.addEventListener(type, e => {
+    const overlay = e.target.closest && e.target.closest('.modal-overlay');
+    if (overlay && !e.target.matches('[data-no-dirty]')) overlay.dataset.dirty = 'true';
+}));
+
+// Some buttons change a form without firing an input event.
+document.addEventListener('click', e => {
+    const marker = e.target.closest && e.target.closest('[data-marks-dirty]');
+    if (marker) marker.closest('.modal-overlay').dataset.dirty = 'true';
+});
+
+// Where focus goes back to when a dialog closes.
+let _focusOutsideDialog = null;
+function _rememberFocus(e) {
+    const el = e.target.closest && e.target.closest('button, a, input, select, textarea, [tabindex]');
+    if (el && !el.closest('.modal-overlay, .confirm-overlay')) _focusOutsideDialog = el;
+}
+// click as well as focusin: some browsers do not focus a button when it is clicked
+document.addEventListener('focusin', _rememberFocus);
+document.addEventListener('click', _rememberFocus, true);
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+        const dialog = overlay.querySelector('.modal');
+        if (!dialog) return;
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.tabIndex = -1;
+        const heading = dialog.querySelector('h3');
+        if (heading) {
+            heading.id = heading.id || `${overlay.id}Title`;
+            dialog.setAttribute('aria-labelledby', heading.id);
+        }
+        overlay.querySelector('.modal-close')?.setAttribute('aria-label', 'Close');
+
+        let wasOpen = false;
+        new MutationObserver(() => {
+            const isOpen = overlay.classList.contains('show');
+            if (isOpen === wasOpen) return;
+            wasOpen = isOpen;
+            if (isOpen) {
+                overlay.dataset.dirty = 'false';
+                setTimeout(() => {
+                    if (overlay.contains(document.activeElement)) return;
+                    const field = overlay.querySelector('.modal-body input:not([type=hidden]):not([disabled]), .modal-body select');
+                    (field || dialog).focus({ preventScroll: true });
+                }, 60);
+            } else if (_focusOutsideDialog && document.contains(_focusOutsideDialog)) {
+                _focusOutsideDialog.focus({ preventScroll: true });
+            }
+        }).observe(overlay, { attributes: true, attributeFilter: ['class'] });
+
+        // Click outside closes; a drag that merely ends outside does not.
+        let pressedOutside = false;
+        overlay.addEventListener('pointerdown', e => { pressedOutside = e.target === overlay; });
+        overlay.addEventListener('click', e => {
+            if (e.target === overlay && pressedOutside) requestCloseDialog(overlay);
+        });
+    });
 });
 
 // ── Lightweight loading feedback ─────────────────────────────────────────────
@@ -223,6 +351,7 @@ async function apiCall(url, options = {}) {
         dvtCacheMs = 0,
         dvtForce = false,
         dvtButton = null,
+        dvtTimeoutMs = 30000, // raise for jobs that legitimately run long
         ...fetchOptions
     } = options;
     const method = (fetchOptions.method || 'GET').toUpperCase();
@@ -249,7 +378,7 @@ async function apiCall(url, options = {}) {
     if (!fetchOptions.signal) {
         const controller = new AbortController();
         fetchOptions.signal = controller.signal;
-        timeoutId = setTimeout(() => controller.abort(), 30000);
+        timeoutId = setTimeout(() => controller.abort(), dvtTimeoutMs);
     }
 
     const requestPromise = (async () => {
@@ -265,9 +394,9 @@ async function apiCall(url, options = {}) {
         const contentType = resp.headers.get('content-type') || '';
         const data = contentType.includes('application/json')
             ? await resp.json()
-            : { error: await resp.text() || `HTTP ${resp.status}` };
+            : { error: `The request failed (HTTP ${resp.status}). Please try again.` };
         if (!resp.ok) {
-            throw new Error(data.error || `HTTP ${resp.status}`);
+            throw new Error(data.error || data.message || `HTTP ${resp.status}`);
         }
         if (cacheKey && dvtCacheMs > 0) {
             _memoryGetCache.set(cacheKey, { data, expiresAt: Date.now() + dvtCacheMs });
@@ -276,7 +405,9 @@ async function apiCall(url, options = {}) {
     } catch (err) {
         const message = err.name === 'AbortError'
             ? 'The server took too long to respond. Please try again.'
-            : err.message;
+            : err instanceof TypeError
+                ? 'Could not reach the server. Check the connection and try again.'
+                : err.message;
         showToast(message, 'error');
         throw err;
     } finally {
@@ -350,9 +481,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Swap flatpickr theme stylesheet
             const fpThemeLink = document.getElementById('fpThemeLink');
             if (fpThemeLink) {
-                fpThemeLink.href = newTheme === 'dark'
-                    ? 'https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css'
-                    : 'https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/light.css';
+                fpThemeLink.href = `https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/themes/${newTheme}.css`;
             }
         });
     }
@@ -413,19 +542,19 @@ document.addEventListener('DOMContentLoaded', () => {
     // ── Auto-refresh for dashboard / report ─────────────────────────────
     // Refresh every 5 minutes while the page is open
     const AUTO_REFRESH_MS = 5 * 60 * 1000;
-    if (document.getElementById('dashboardBody') && typeof loadDashboard === 'function') {
-        setInterval(() => {
-            try {
-                loadDashboard();
-            } catch { }
-        }, AUTO_REFRESH_MS);
-    }
-    if (document.getElementById('reportBody') && typeof loadReport === 'function') {
-        setInterval(() => {
-            try {
-                loadReport();
-            } catch { }
-        }, AUTO_REFRESH_MS);
+    const reload = document.getElementById('dashboardBody') ? loadDashboard
+        : document.getElementById('reportBody') ? loadReport : null;
+    if (reload) {
+        let refreshedAt = Date.now();
+        const refresh = () => {
+            if (document.hidden) return; // nobody is looking; catch up on return
+            refreshedAt = Date.now();
+            reload();
+        };
+        setInterval(refresh, AUTO_REFRESH_MS);
+        document.addEventListener('visibilitychange', () => {
+            if (Date.now() - refreshedAt >= AUTO_REFRESH_MS) refresh();
+        });
     }
 
     // ── Flatpickr Calendar Pickers ──────────────────────────────────────
@@ -464,6 +593,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const _maxDate = new Date(_now.getFullYear(), _now.getMonth() + 13, 0);
             flatpickr(targetMonth, {
                 ...fpTheme,
+                ...FP_EXCEL_DATE, // shows "December 2026", not 2026-12
                 plugins: [new monthSelectPlugin({ shorthand: false, dateFormat: 'Y-m', altFormat: 'F Y' })],
                 defaultDate: _now,
                 minDate: _minDate,
@@ -476,7 +606,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ── ERP Sync ───────────────────────────────────────────────────────────────────
 
+let _erpSyncing = false;
+
 async function syncERP() {
+    if (_erpSyncing) return; // sidebar and header button share one run
+    _erpSyncing = true;
     const syncBtn = document.getElementById('syncStatus');
     if (syncBtn) {
         syncBtn.classList.add('syncing');
@@ -487,7 +621,8 @@ async function syncERP() {
     let outcome = ['error_outline', 'Sync failed'];
     showToast('Syncing with ERP...', 'info');
     try {
-        const result = await apiCall('/api/sync-erp', { method: 'POST' });
+        // Two months of Oracle data routinely takes longer than 30 seconds.
+        const result = await apiCall('/api/sync-erp', { method: 'POST', dvtTimeoutMs: 300000 });
         const newPlants = result.new_plant_details || [];
         const newPlantText = newPlants.length
             ? ` New active plant${newPlants.length === 1 ? '' : 's'}: ${newPlants.map(p => p.plant_code).join(', ')}.`
@@ -498,13 +633,17 @@ async function syncERP() {
             : '';
         showToast(`ERP Sync complete: ${result.synced_daily} daily entries, ${result.synced_monthly} monthly - ${(result.months || []).join(', ')}.${newPlantText}${inactiveText}`, 'success');
         outcome = ['check_circle', `Synced ${result.synced_daily} entries`];
+        if (result.errors && result.errors.length) {
+            showToast(`ERP sync warning (${result.errors.length}): ${result.errors[0]}`, 'warning');
+        }
         // Reload dashboard if on that page
         if (typeof loadDashboard === 'function' && document.getElementById('dashboardBody')) {
             loadDashboard({ force: true });
         }
     } catch (err) {
-        showToast('ERP Sync failed. Oracle may be unreachable.', 'error');
+        // apiCall has already shown the server's reason
     } finally {
+        _erpSyncing = false;
         if (syncBtn) syncBtn.classList.remove('syncing');
         DVTFx.morph(actionBtn, ...outcome);
         setTimeout(() => {
@@ -541,6 +680,8 @@ function endTableLoad(body) {
     card.setAttribute('aria-busy', 'false');
 }
 
+let _reportRequest = 0;
+
 async function loadDashboard({ force = false } = {}) {
     const dateInput = document.getElementById('reportDate');
     if (!dateInput) return;
@@ -553,12 +694,13 @@ async function loadDashboard({ force = false } = {}) {
 
     const body = document.getElementById('dashboardBody');
     beginTableLoad(body, 14, 'Loading dashboard');
+    const request = ++_reportRequest;
 
     try {
         const data = await apiCall(url, { dvtCacheMs: 15000, dvtForce: force });
-        renderDashboard(data);
+        if (request === _reportRequest) renderDashboard(data);
     } catch (err) {
-        if (body.dataset.loaded !== 'true') {
+        if (request === _reportRequest && body.dataset.loaded !== 'true') {
             body.innerHTML = '<tr><td colspan="14" style="text-align:center;padding:40px;color:var(--accent-red)">Failed to load data</td></tr>';
         }
     } finally {
@@ -614,12 +756,13 @@ async function loadReport({ force = false } = {}) {
 
     const body = document.getElementById('reportBody');
     beginTableLoad(body, 14, 'Loading report');
+    const request = ++_reportRequest;
 
     try {
         const data = await apiCall(url, { dvtCacheMs: 15000, dvtForce: force });
-        renderReportPage(data);
+        if (request === _reportRequest) renderReportPage(data);
     } catch (err) {
-        if (body && body.dataset.loaded !== 'true') {
+        if (request === _reportRequest && body && body.dataset.loaded !== 'true') {
             body.innerHTML = '<tr><td colspan="14" style="text-align:center;padding:40px;color:var(--accent-red)">Failed to load report</td></tr>';
         }
     } finally {
@@ -781,24 +924,22 @@ const _ME_MONTH_NAMES = ['January','February','March','April','May','June','July
 const _ME_DAY_NAMES   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const _ME_DAY_SHORT   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
+let _manualPlants = null;
+
 async function loadManualPlants() {
     const body = document.getElementById('manualEntryBody');
     if (!body) return;
 
-    body.innerHTML = '<tr><td colspan="4" class="loading"><div class="spinner"></div><span>Loading plants…</span></td></tr>';
-
     try {
-        const data = await apiCall('/api/manual-plants');
-        let plants = data.plants;
+        if (!_manualPlants) {
+            _manualPlants = (await apiCall('/api/manual-plants')).plants;
+        }
+        let plants = _manualPlants;
 
-        const countEl = document.getElementById('manualCount');
-        if (countEl) countEl.textContent = `${plants.length} plant${plants.length !== 1 ? 's' : ''}`;
-
-        // Populate region filter once
+        // Populate region filter once, in the same order as the Areas page
         const regionFilter = document.getElementById('meRegionFilter');
         if (regionFilter && regionFilter.options.length <= 1) {
-            const regions = [...new Set(plants.map(p => p.region).filter(Boolean))].sort();
-            for (const r of regions) {
+            for (const r of new Set(plants.map(p => p.region).filter(Boolean))) {
                 const opt = document.createElement('option');
                 opt.value = r; opt.textContent = r;
                 regionFilter.appendChild(opt);
@@ -807,8 +948,18 @@ async function loadManualPlants() {
         const selectedRegion = regionFilter ? regionFilter.value : '';
         if (selectedRegion) plants = plants.filter(p => p.region === selectedRegion);
 
+        const query = (document.getElementById('meSearch')?.value || '').trim().toLowerCase();
+        if (query) {
+            plants = plants.filter(p => [p.plant_code, p.daily_tracker_name, p.erp_name]
+                .some(v => (v || '').toLowerCase().includes(query)));
+        }
+
+        const countEl = document.getElementById('manualCount');
+        if (countEl) countEl.textContent = `${plants.length} plant${plants.length !== 1 ? 's' : ''}`;
+
         if (plants.length === 0) {
-            body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:40px;color:var(--text-muted);">No plants assigned. Contact your administrator.</td></tr>';
+            const why = _manualPlants.length ? 'No plant matches this filter.' : 'No plants assigned. Contact your administrator.';
+            body.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:40px;color:var(--text-muted);">${why}</td></tr>`;
             return;
         }
 
@@ -820,7 +971,7 @@ async function loadManualPlants() {
                 <td style="font-weight:500;">${name}</td>
                 <td>${escHtml(p.region || '-')}</td>
                 <td class="text-center">
-                    <button class="btn btn-outline btn-sm btn-icon open-entry-btn" title="Enter data">
+                    <button class="btn btn-outline btn-sm btn-icon open-entry-btn" title="Enter data" aria-label="Enter data for ${name}">
                         <span class="material-icons-round">edit_calendar</span>
                     </button>
                 </td>
@@ -836,9 +987,12 @@ async function loadManualPlants() {
 // ── Plant Entry Pane ──────────────────────────────────────────────────────────
 
 let _entryCurrentPlant = null;
+let _entryCurrentRegion = '';
 
 async function openPlantEntry(plantCode, plantName, region) {
     _entryCurrentPlant = plantCode;
+    _entryCurrentRegion = region || '';
+    document.getElementById('plantEntryModal').dataset.dirty = 'false';
 
     document.getElementById('plantEntryTitle').textContent   = plantName || plantCode;
     document.getElementById('plantEntrySubtitle').textContent = `${plantCode}${region ? '  ·  ' + region : ''}`;
@@ -851,7 +1005,8 @@ async function openPlantEntry(plantCode, plantName, region) {
 
     try {
         // Fetch daysToLoad+1 so volMap covers yesterday through N days back (today excluded from display)
-        const data = await apiCall(`/api/daily-volume/${plantCode}?days=${daysToLoad + 1}`);
+        const data = await apiCall(`/api/daily-volume/${encodeURIComponent(plantCode)}?days=${daysToLoad + 1}`);
+        if (_entryCurrentPlant !== plantCode) return; // another plant was opened meanwhile
         const volMap = {};
         for (const v of data.volumes) volMap[v.entry_date] = v.volume;
 
@@ -905,6 +1060,7 @@ function _renderManualEntryDays(plantCode, days, volMap) {
             <div class="day-card-date">${dateLabel}</div>
             <div class="day-card-row">
                 <input type="number" id="${inputId}" class="day-card-input"
+                       data-orig="${hasData ? vol : ''}" aria-label="Volume for ${dateLabel}"
                        value="${hasData ? vol : ''}" placeholder="0.00"
                        step="0.01" min="0"
                        onkeydown="if(event.key==='Enter') saveDayEntry(${jsAttr(plantCode)},${jsAttr(dateStr)},${jsAttr(inputId)},${jsAttr(flashId)})">
@@ -948,6 +1104,7 @@ async function saveDayEntry(plantCode, dateStr, inputId, flashId) {
 
         // Only show "Saved" when the server confirms the entry was actually persisted
         if (result && result.saved > 0) {
+            inp.dataset.orig = inp.value;
             const flash = document.getElementById(flashId);
             if (flash) {
                 flash.textContent = '';
@@ -1014,7 +1171,8 @@ function _renderAdminDays(plantCode, days, volMap) {
             </td>
             <td class="text-right">
                 <input type="number" class="editable-input day-vol-input"
-                       data-date="${dateStr}"
+                       data-date="${dateStr}" data-orig="${hasData ? vol : ''}"
+                       aria-label="Volume for ${dayLabel}"
                        value="${hasData ? vol : ''}"
                        placeholder="0.00" step="0.01" min="0">
             </td>
@@ -1036,15 +1194,20 @@ async function saveAllDayEntries() {
     if (!_entryCurrentPlant) return;
     const inputs  = document.querySelectorAll('.day-vol-input');
     const entries = [];
+    let invalid = null;
+    // Send only what was edited: an untouched blank day must not become a saved zero.
     inputs.forEach(inp => {
-        const vol = parseFloat(inp.value);
+        if (!inp.validity.badInput && inp.value === inp.dataset.orig) return;
+        const vol = inp.value === '' ? 0 : parseFloat(inp.value);
+        if (inp.validity.badInput || isNaN(vol) || vol < 0) { invalid = invalid || inp; return; }
         entries.push({
             plant_code: _entryCurrentPlant,
             entry_date: inp.dataset.date,
-            volume:     isNaN(vol) || vol < 0 ? 0 : vol,
+            volume:     vol,
         });
     });
-    if (!entries.length) { showToast('No entries to save', 'warning'); return; }
+    if (invalid) { showToast('Enter a number of 0 or more', 'error'); invalid.focus(); return; }
+    if (!entries.length) { showToast('Nothing has changed', 'info'); return; }
 
     try {
         const result = await apiCall('/api/daily-volume', {
@@ -1066,7 +1229,7 @@ async function saveAllDayEntries() {
         openPlantEntry(
             _entryCurrentPlant,
             document.getElementById('plantEntryTitle').textContent,
-            ''
+            _entryCurrentRegion
         );
     } catch (err) { /* shown by apiCall */ }
 }
@@ -1076,16 +1239,31 @@ async function saveAllDayEntries() {
 // TARGETS
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+let _targetsMonth = null;
+let _targetsRequest = 0;
+
 async function loadTargets() {
     const monthInput = document.getElementById('targetMonth');
     if (!monthInput || !monthInput.value) return;
 
     const month = monthInput.value;
+    if (_targetsMonth && _targetsMonth !== month && document.querySelector('.target-display.is-changed')) {
+        const discard = await showConfirm('Some targets are edited but not saved.', 'Change month?', 'Discard');
+        if (!discard) {
+            const [y, m] = _targetsMonth.split('-').map(Number);
+            monthInput._flatpickr?.setDate(new Date(y, m - 1, 1), false);
+            monthInput.value = _targetsMonth;
+            return;
+        }
+    }
+    const request = ++_targetsRequest;
     const body = document.getElementById('targetsBody');
     body.innerHTML = '<tr><td colspan="4" class="loading"><div class="spinner"></div><span>Loading...</span></td></tr>';
 
     try {
         const data = await apiCall(`/api/targets/${month}`);
+        if (request !== _targetsRequest) return;
+        _targetsMonth = month;
         const regions = data.regions || [];
 
         const info = document.getElementById('targetInfo');
@@ -1094,8 +1272,6 @@ async function loadTargets() {
         // ── Prominent month banner ────────────────────────────────────────
         const banner   = document.getElementById('activeMonthBanner');
         const label    = document.getElementById('activeMonthLabel');
-        const sublabel = document.getElementById('activeMonthSublabel');
-        const icon     = document.getElementById('activeMonthIcon');
         const tag      = document.getElementById('activeMonthTag');
         if (banner && label) {
             // Parse selected month and compare to current month
@@ -1110,27 +1286,10 @@ async function loadTargets() {
                 .toLocaleString('en-IN', { month: 'long', year: 'numeric' });
             label.textContent = monthName;
 
-            if (isNextMonth) {
-                // Amber — next month, draw extra attention
-                banner.style.background    = '#FFFBEB';
-                banner.style.borderColor   = '#FCD34D';
-                icon.style.color           = '#B45309';
-                label.style.color          = '#92400E';
-                sublabel.style.color       = '#92400E';
-                tag.textContent            = 'Next Month';
-                tag.style.background       = '#FEF3C7';
-                tag.style.color            = '#B45309';
-                tag.style.border           = '1px solid #FCD34D';
-                tag.style.display          = 'inline-block';
-            } else {
-                // Blue — current month, normal
-                banner.style.background    = '#EFF6FF';
-                banner.style.borderColor   = '#BFDBFE';
-                icon.style.color           = '#2563EB';
-                label.style.color          = '#1E40AF';
-                sublabel.style.color       = '#1E40AF';
-                tag.style.display          = 'none';
-            }
+            // Amber for next month (draw extra attention), blue otherwise
+            banner.classList.toggle('is-next', isNextMonth);
+            tag.textContent = 'Next Month';
+            tag.style.display = isNextMonth ? 'inline-block' : 'none';
 
             banner.style.display = 'flex';
         }
@@ -1158,12 +1317,14 @@ async function loadTargets() {
                         <span class="target-display" id="disp-${t.plant_code}">${fmtVal}</span>
                         <input type="number" class="editable-input target-vol target-hidden"
                                id="inp-${t.plant_code}"
-                               data-plant="${t.plant_code}"
+                               data-plant="${t.plant_code}" data-orig="${val}"
                                value="${val}"
                                step="1" min="0"
+                               aria-label="Target for ${escHtml(t.plant_name)}"
                                style="display:none;"
-                               onblur='hideEdit(${JSON.stringify(t.plant_code)})'>
-                        ${canEdit ? `<button class="edit-icon-btn" onclick="enableEdit(${jsAttr(t.plant_code)})" title="Edit">
+                               onkeydown="targetKey(event)"
+                               onblur="hideEdit(${jsAttr(t.plant_code)})">
+                        ${canEdit ? `<button class="edit-icon-btn" onclick="enableEdit(${jsAttr(t.plant_code)})" title="Edit" aria-label="Edit target for ${escHtml(t.plant_name)}">
                             <span class="material-icons-round" style="font-size:16px;">edit</span>
                         </button>` : ''}
                     </td>
@@ -1180,7 +1341,7 @@ function enableEdit(plantCode) {
     const disp = document.getElementById(`disp-${plantCode}`);
     const inp = document.getElementById(`inp-${plantCode}`);
     if (disp) disp.style.display = 'none';
-    if (inp) { inp.style.display = 'inline-block'; inp.focus(); inp.select(); }
+    if (inp) { inp.dataset.before = inp.value; inp.style.display = 'inline-block'; inp.focus(); inp.select(); }
     // hide the edit button
     const btn = inp?.parentElement?.querySelector('.edit-icon-btn');
     if (btn) btn.style.display = 'none';
@@ -1197,6 +1358,33 @@ function hideEdit(plantCode) {
     if (inp) inp.style.display = 'none';
     const btn = inp?.parentElement?.querySelector('.edit-icon-btn');
     if (btn) btn.style.display = '';
+    if (disp && inp) {
+        disp.classList.toggle('is-changed', val !== (parseFloat(inp.dataset.orig) || 0));
+        _showTargetCount();
+    }
+}
+
+// Excel-like editing: Enter saves the cell and moves down, Esc puts it back.
+function targetKey(e) {
+    const inp = e.target;
+    if (e.key === 'Escape') {
+        inp.value = inp.dataset.before;
+        inp.blur();
+    } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const all = [...document.querySelectorAll('.target-vol')];
+        const next = all[all.indexOf(inp) + 1];
+        inp.blur();
+        if (next) enableEdit(next.dataset.plant);
+    }
+}
+
+function _showTargetCount() {
+    const info = document.getElementById('targetInfo');
+    if (!info) return;
+    const plants = document.querySelectorAll('.target-vol').length;
+    const changed = document.querySelectorAll('.target-display.is-changed').length;
+    info.textContent = `${plants} plants` + (changed ? ` · ${changed} not saved` : '');
 }
 
 function downloadTemplate() {
@@ -1229,6 +1417,17 @@ async function saveAllTargets() {
             body: JSON.stringify({ month, targets }),
         });
         const errCount = result.errors && result.errors.length;
+        if (!errCount) {
+            document.querySelectorAll('.target-display.is-changed').forEach(disp => {
+                const row = disp.closest('tr');
+                const inp = row.querySelector('.target-vol');
+                inp.dataset.orig = inp.value || '0';
+                disp.classList.remove('is-changed');
+                row.classList.add('row-saved');
+                setTimeout(() => row.classList.remove('row-saved'), 1600);
+            });
+            _showTargetCount();
+        }
         if (errCount) {
             showToast(`Saved ${result.saved} target${result.saved === 1 ? '' : 's'}, ${errCount} skipped`, 'warning');
         } else {
@@ -1266,12 +1465,13 @@ async function uploadTargets() {
         resultDiv.innerHTML = `
             <div class="summary-banner">
                 <strong>Upload complete:</strong> ${result.saved} targets saved.
-                ${result.errors.length ? '<br>Errors: ' + result.errors.join(', ') : ''}
+                ${result.errors.length ? '<br>Errors: ' + result.errors.map(e => escHtml(String(e))).join(', ') : ''}
             </div>`;
         showToast('Targets uploaded successfully', 'success');
+        _targetsMonth = null; // the file replaces any edits on screen
         loadTargets();  // Refresh table
     } catch (err) {
-        resultDiv.innerHTML = '<div style="color:var(--accent-red)">Upload failed</div>';
+        resultDiv.innerHTML = `<div style="color:var(--accent-red)">Upload failed: ${escHtml(err.message)}</div>`;
     }
 
     fileInput.value = '';  // Reset file input
@@ -1406,12 +1606,12 @@ class DVTPaginator {
   </nav>
   <div class="pg-goto">
     <span>Go to</span>
-    <input type="number" min="1" max="${total}" placeholder="${page}"
+    <input type="number" min="1" max="${total}" placeholder="${page}" aria-label="Go to page"
       onkeydown="if(event.key==='Enter'){var v=parseInt(this.value);if(v>=1&&v<=${total}){DVTPaginator._reg['${id}']&&DVTPaginator._reg['${id}'].goTo(v);}this.value='';}"/>
   </div>
   <div class="pg-perpage">
     <span>Rows</span>
-    <select onchange="DVTPaginator._reg['${id}']&&DVTPaginator._reg['${id}'].setPerPage(+this.value)">${ppOpts}</select>
+    <select aria-label="Rows per page" onchange="DVTPaginator._reg['${id}']&&DVTPaginator._reg['${id}'].setPerPage(+this.value)">${ppOpts}</select>
   </div>
 </div>`;
     }
@@ -1467,7 +1667,7 @@ class DVTPaginator {
   </nav>
   <div class="pg-goto">
     <span>Go to</span>
-    <input type="number" min="1" max="${pages}" placeholder="${page}"
+    <input type="number" min="1" max="${pages}" placeholder="${page}" aria-label="Go to page"
       onkeydown="if(event.key==='Enter'){var v=parseInt(this.value);if(v>=1&&v<=${pages}){${callbackName}(v);}this.value='';}"/>
   </div>
 </div>`;

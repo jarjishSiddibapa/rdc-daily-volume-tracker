@@ -2,14 +2,21 @@
 
 import logging
 from flask import Blueprint, render_template, jsonify, request, send_file
+from sqlalchemy import func
 
 from app import db
 from app.models import Plant
 from app.decorators import admin_required
 from app.services.audit import log_action
-from app.services.report_generator import invalidate_report_cache
+from app.services.report_generator import get_region_order, invalidate_report_cache
 
 plants_bp = Blueprint("plants", __name__)
+
+
+def _next_display_order(region: str) -> int:
+    """Position after the last plant of an area, so a newcomer is listed last."""
+    last = db.session.query(func.max(Plant.display_order)).filter(Plant.region == region).scalar()
+    return (last or 0) + 1
 
 
 @plants_bp.route("/plants")
@@ -59,6 +66,7 @@ def api_add_plant():
         region=data.get("region", "").strip(),
         is_active=data.get("is_active", True),
     )
+    plant.display_order = _next_display_order(plant.region)
 
     db.session.add(plant)
 
@@ -98,7 +106,11 @@ def api_update_plant(plant_code):
     if "erp_name" in data:
         plant.erp_name = data["erp_name"].strip()
     if "region" in data:
-        plant.region = data["region"].strip()
+        region = data["region"].strip()
+        if region != plant.region:
+            # Work out the position before the plant joins the area
+            plant.display_order = _next_display_order(region)
+            plant.region = region
     if "is_active" in data:
         plant.is_active = bool(data["is_active"])
 
@@ -185,8 +197,6 @@ def api_download_plants():
     import openpyxl
     from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 
-    from app.services.report_generator import REGION_ORDER
-
     plants = Plant.query.order_by(Plant.region, Plant.display_order, Plant.daily_tracker_name).all()
 
     # Group by region
@@ -196,7 +206,7 @@ def api_download_plants():
         region_map.setdefault(r, []).append(p)
 
     ordered = []
-    for rname in REGION_ORDER:
+    for rname in get_region_order():
         if rname in region_map:
             ordered.append((rname, region_map.pop(rname)))
     for rname, plist in region_map.items():

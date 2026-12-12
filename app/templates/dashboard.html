@@ -3,7 +3,7 @@
 {% block page_title %}Dashboard{% endblock %}
 
 {% block top_actions %}
-<input type="text" class="form-control" id="reportDate" style="width: 170px;" placeholder="Select date" readonly>
+<input type="text" class="form-control" id="reportDate" style="width: 170px;" placeholder="Select date" aria-label="Report date" readonly>
 <button class="btn btn-primary btn-sm" onclick="loadDashboard({ force: true })">
     <span class="material-icons-round">refresh</span> Refresh
 </button>
@@ -163,13 +163,7 @@
     }
 
     // Observe tbody for any DOM changes (initial load + date refresh)
-    const _observer = new MutationObserver(applyPctColors);
-    const _waitForTbody = setInterval(() => {
-        const tbody = document.getElementById('dashboardBody');
-        if (tbody) {
-            _observer.observe(tbody, { childList: true, subtree: true });
-            clearInterval(_waitForTbody);
-        }
-    }, 100);
+    new MutationObserver(applyPctColors).observe(
+        document.getElementById('dashboardBody'), { childList: true, subtree: true });
 </script>
 {% endblock %}

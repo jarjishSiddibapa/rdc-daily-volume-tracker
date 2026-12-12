@@ -57,16 +57,16 @@
             <p style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:16px;" id="empPlantLabel"></p>
             <div class="form-row">
                 <div class="form-group">
-                    <label>Onroll Employees</label>
+                    <label for="empOnRoll">Onroll Employees</label>
                     <input type="number" class="form-control" id="empOnRoll" min="0" placeholder="0">
                 </div>
                 <div class="form-group">
-                    <label>Teamlease Employees</label>
+                    <label for="empTeamlease">Teamlease Employees</label>
                     <input type="number" class="form-control" id="empTeamlease" min="0" placeholder="0">
                 </div>
             </div>
             <div class="form-group" style="max-width:200px;">
-                <label>No. of TMs</label>
+                <label for="empNoOfTm">No. of TMs</label>
                 <input type="number" class="form-control" id="empNoOfTm" min="0" placeholder="0">
             </div>
         </div>
@@ -273,12 +273,12 @@ async function loadEmpDetails() {
                 areaTm       += p.no_of_tm;
 
                 const updatedInfo = p.updated_at
-                    ? `<span style="font-size:11px;">${escHtml(p.updated_at)}</span><br><span style="font-size:10px;color:var(--text-muted);">by ${escHtml(p.updated_by)}</span>`
+                    ? `<span style="font-size:11px;">${escHtml(p.updated_at)}</span>${p.updated_by ? `<br><span style="font-size:10px;color:var(--text-muted);">by ${escHtml(p.updated_by)}</span>` : ''}`
                     : '<span style="color:var(--text-muted);font-size:12px;">-</span>';
 
                 const actionsCell = _canEdit
                     ? `<td style="text-align:center;">
-                           <button class="btn btn-outline btn-xs" onclick="openEmpModal(${jsAttr(p.plant_code)},${jsAttr(p.plant_name)},${p.on_roll},${p.teamlease},${p.no_of_tm})">
+                           <button class="btn btn-outline btn-xs" aria-label="Edit ${escHtml(p.plant_name)}" onclick="openEmpModal(${jsAttr(p.plant_code)},${jsAttr(p.plant_name)},${p.on_roll},${p.teamlease},${p.no_of_tm})">
                                <span class="material-icons-round" style="font-size:15px;">edit</span>
                            </button>
                        </td>`
@@ -356,7 +356,7 @@ async function saveEmpDetails() {
         closeEmpModal();
         loadEmpDetails();
     } catch {
-        showToast('Failed to save', 'error');
+        // apiCall has already shown the reason
     }
 }
 </script>

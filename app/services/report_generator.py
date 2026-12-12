@@ -127,12 +127,14 @@ def invalidate_report_cache():
 def generate_report(report_date: date = None, use_cache: bool = True) -> dict:
     """Return a report, coalescing repeated requests for the same date."""
     requested_date = report_date or date.today()
-    if not use_cache or _REPORT_CACHE_TTL == 0:
+    if _REPORT_CACHE_TTL == 0:
         return _generate_report_uncached(requested_date)
 
     now = _time.monotonic()
     with _report_cache_lock:
-        cached = _report_cache.get(requested_date)
+        # use_cache=False recalculates, and stores the result so the next cached
+        # request cannot show figures older than the ones just displayed.
+        cached = _report_cache.get(requested_date) if use_cache else None
         if cached and now - cached[0] < _REPORT_CACHE_TTL:
             _report_cache.move_to_end(requested_date)
             return cached[1]

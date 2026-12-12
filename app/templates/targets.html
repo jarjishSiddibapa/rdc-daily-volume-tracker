@@ -3,7 +3,7 @@
 {% block page_title %}Monthly Targets{% endblock %}
 
 {% block top_actions %}
-<input type="text" class="form-control" id="targetMonth" style="width: 170px;" placeholder="Select month" readonly>
+<input type="text" class="form-control" id="targetMonth" style="width: 170px;" placeholder="Select month" aria-label="Target month" readonly>
 <button class="btn btn-primary btn-sm" onclick="loadTargets()">
     <span class="material-icons-round">refresh</span> Load
 </button>
@@ -45,13 +45,13 @@
         <span class="text-sm text-muted" id="targetInfo"></span>
     </div>
     <!-- Prominent month banner — shown after targets load -->
-    <div id="activeMonthBanner" style="display:none; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--border);">
-        <span class="material-icons-round" id="activeMonthIcon" style="font-size:22px;">calendar_month</span>
+    <div id="activeMonthBanner" class="month-banner" style="display:none;">
+        <span class="material-icons-round month-banner-icon">calendar_month</span>
         <div>
-            <div style="font-size:0.72rem; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; opacity:0.7;" id="activeMonthSublabel">Editing targets for</div>
-            <div style="font-size:1.25rem; font-weight:800; letter-spacing:0.01em;" id="activeMonthLabel"></div>
+            <div class="month-banner-sub">Editing targets for</div>
+            <div class="month-banner-label" id="activeMonthLabel"></div>
         </div>
-        <span id="activeMonthTag" style="display:none; margin-left:4px; font-size:0.72rem; font-weight:700; padding:3px 10px; border-radius:20px; letter-spacing:0.06em; text-transform:uppercase;"></span>
+        <span id="activeMonthTag" class="month-banner-tag" style="display:none;"></span>
     </div>
     <div class="table-container">
         <table class="data-table">

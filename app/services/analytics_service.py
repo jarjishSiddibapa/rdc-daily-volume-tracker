@@ -10,7 +10,7 @@ import io
 import logging
 from datetime import date, timedelta
 
-from sqlalchemy import func
+from sqlalchemy import extract, func
 
 from app import db
 from app.date_format import EXCEL_DATE_FORMAT, EXCEL_MONTH_FORMAT, fmt_date, fmt_month, to_date
@@ -240,23 +240,26 @@ def generate_monthly_report(
     ) - timedelta(days=1)
     inv_range_end = min(last_month_end, today)
 
-    daily_inv_rows = (
+    # One row per plant per month, however many days the range covers
+    year, month = extract("year", PlantDailyVolume.entry_date), extract("month", PlantDailyVolume.entry_date)
+    monthly_inv_rows = (
         db.session.query(
             PlantDailyVolume.plant_code,
-            PlantDailyVolume.entry_date,
-            PlantDailyVolume.invoiced_qty,
+            year.label("year"),
+            month.label("month"),
+            func.sum(PlantDailyVolume.invoiced_qty).label("qty"),
         )
         .filter(
             PlantDailyVolume.entry_date >= months[0],
             PlantDailyVolume.entry_date <= inv_range_end,
         )
+        .group_by(PlantDailyVolume.plant_code, year, month)
         .all()
     )
     inv_map: dict = {}
-    for r in daily_inv_rows:
-        m = date(r.entry_date.year, r.entry_date.month, 1)
-        pc_inv = inv_map.setdefault(r.plant_code, {})
-        pc_inv[m] = pc_inv.get(m, 0.0) + _safe_float(r.invoiced_qty)
+    for r in monthly_inv_rows:
+        m = date(int(r.year), int(r.month), 1)
+        inv_map.setdefault(r.plant_code, {})[m] = _safe_float(r.qty)
 
     plant_q = Plant.query.filter_by(is_active=True).order_by(
         Plant.region, Plant.display_order, Plant.daily_tracker_name

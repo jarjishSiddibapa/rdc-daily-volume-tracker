@@ -27,6 +27,59 @@ def _parse_plant_codes() -> list | None:
     return codes if codes else None
 
 
+def _parse_dates() -> tuple[date, date]:
+    """Read ?from=&to= as dates. Raises ValueError with a message for the user."""
+    from_str, to_str = request.args.get("from"), request.args.get("to")
+    if not from_str or not to_str:
+        raise ValueError("'from' and 'to' query parameters are required")
+    try:
+        from_date = datetime.strptime(from_str, "%Y-%m-%d").date()
+        to_date   = datetime.strptime(to_str,   "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError("Invalid date format. Use YYYY-MM-DD") from None
+    return from_date, to_date
+
+
+def _daywise_range() -> tuple[date, date]:
+    from_date, to_date = _parse_dates()
+    if from_date > to_date:
+        raise ValueError("'from' date must be on or before 'to' date")
+    span = (to_date - from_date).days + 1
+    if span > _MAX_DAYWISE_DAYS:
+        raise ValueError(
+            f"Date range is {span} days — max is {_MAX_DAYWISE_DAYS}. "
+            "Use the Monthly Summary tab for longer periods."
+        )
+    return from_date, to_date
+
+
+def _monthly_range() -> tuple[date, date]:
+    from_date, to_date = _parse_dates()
+    from_month = from_date.replace(day=1)
+    to_month   = to_date.replace(day=1)
+    if from_month > to_month:
+        raise ValueError("'from' month must be on or before 'to' month")
+    n_months = (to_month.year - from_month.year) * 12 + (to_month.month - from_month.month) + 1
+    if n_months > _MAX_MONTHLY_MONTHS:
+        raise ValueError(f"Month range is {n_months} months — max is {_MAX_MONTHLY_MONTHS}.")
+    return from_month, to_month
+
+
+def _send_workbook(data: dict, filename: str):
+    view = "invoiced" if request.args.get("view") == "invoiced" else "production"
+    suffix = "_Invoiced" if view == "invoiced" else ""
+    return send_file(
+        export_analytics_excel(data, view=view),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name=f"{filename}{suffix}.xlsx",
+    )
+
+
+def _hide_zero() -> bool:
+    return request.args.get("hide_zero", "false").lower() == "true"
+
+
 # ── Page ──────────────────────────────────────────────────────────────────────
 
 @analytics_bp.route("/analytics")
@@ -40,60 +93,22 @@ def analytics_page():
 @analytics_bp.route("/api/analytics/daywise")
 @admin_required
 def api_analytics_daywise():
-    from_str   = request.args.get("from")
-    to_str     = request.args.get("to")
-    hide_zero  = request.args.get("hide_zero", "false").lower() == "true"
-    plant_codes = _parse_plant_codes()
-
-    if not from_str or not to_str:
-        return jsonify({"error": "'from' and 'to' query parameters are required"}), 400
-
     try:
-        from_date = datetime.strptime(from_str, "%Y-%m-%d").date()
-        to_date   = datetime.strptime(to_str,   "%Y-%m-%d").date()
-    except ValueError:
-        return jsonify({"error": "Invalid date format. Use YYYY-MM-DD"}), 400
-
-    if from_date > to_date:
-        return jsonify({"error": "'from' date must be on or before 'to' date"}), 400
-
-    span = (to_date - from_date).days + 1
-    if span > _MAX_DAYWISE_DAYS:
-        return jsonify({
-            "error": (
-                f"Date range is {span} days — max is {_MAX_DAYWISE_DAYS}. "
-                "Use the Monthly Summary tab for longer periods."
-            )
-        }), 400
-
-    data = generate_daywise_report(from_date, to_date, hide_zero, plant_codes)
-    return jsonify(data)
+        from_date, to_date = _daywise_range()
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(generate_daywise_report(from_date, to_date, _hide_zero(), _parse_plant_codes()))
 
 
 @analytics_bp.route("/api/analytics/daywise/export")
 @admin_required
 def api_analytics_daywise_export():
-    from_str    = request.args.get("from")
-    to_str      = request.args.get("to")
-    hide_zero   = request.args.get("hide_zero", "false").lower() == "true"
-    plant_codes = _parse_plant_codes()
-    view        = "invoiced" if request.args.get("view") == "invoiced" else "production"
-
     try:
-        from_date = datetime.strptime(from_str, "%Y-%m-%d").date()
-        to_date   = datetime.strptime(to_str,   "%Y-%m-%d").date()
-    except (ValueError, TypeError):
-        return jsonify({"error": "Invalid dates"}), 400
-
-    data = generate_daywise_report(from_date, to_date, hide_zero, plant_codes)
-    buf  = export_analytics_excel(data, view=view)
-    suffix = "_Invoiced" if view == "invoiced" else ""
-    return send_file(
-        buf,
-        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        as_attachment=True,
-        download_name=f"Daywise_Volume_{from_date}_{to_date}{suffix}.xlsx",
-    )
+        from_date, to_date = _daywise_range()
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    data = generate_daywise_report(from_date, to_date, _hide_zero(), _parse_plant_codes())
+    return _send_workbook(data, f"Daywise_Volume_{from_date}_{to_date}")
 
 
 # ── Monthly API ───────────────────────────────────────────────────────────────
@@ -101,60 +116,19 @@ def api_analytics_daywise_export():
 @analytics_bp.route("/api/analytics/monthly")
 @admin_required
 def api_analytics_monthly():
-    from_str    = request.args.get("from")
-    to_str      = request.args.get("to")
-    hide_zero   = request.args.get("hide_zero", "false").lower() == "true"
-    plant_codes = _parse_plant_codes()
-
-    if not from_str or not to_str:
-        return jsonify({"error": "'from' and 'to' query parameters are required"}), 400
-
     try:
-        from_month = datetime.strptime(from_str, "%Y-%m-%d").date()
-        to_month   = datetime.strptime(to_str,   "%Y-%m-%d").date()
-    except ValueError:
-        return jsonify({"error": "Invalid date format. Use YYYY-MM-DD"}), 400
-
-    from_month = date(from_month.year, from_month.month, 1)
-    to_month   = date(to_month.year,   to_month.month,   1)
-
-    if from_month > to_month:
-        return jsonify({"error": "'from' month must be on or before 'to' month"}), 400
-
-    n_months = (to_month.year - from_month.year) * 12 + (to_month.month - from_month.month) + 1
-    if n_months > _MAX_MONTHLY_MONTHS:
-        return jsonify({
-            "error": f"Month range is {n_months} months — max is {_MAX_MONTHLY_MONTHS}."
-        }), 400
-
-    data = generate_monthly_report(from_month, to_month, hide_zero, plant_codes)
-    return jsonify(data)
+        from_month, to_month = _monthly_range()
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(generate_monthly_report(from_month, to_month, _hide_zero(), _parse_plant_codes()))
 
 
 @analytics_bp.route("/api/analytics/monthly/export")
 @admin_required
 def api_analytics_monthly_export():
-    from_str    = request.args.get("from")
-    to_str      = request.args.get("to")
-    hide_zero   = request.args.get("hide_zero", "false").lower() == "true"
-    plant_codes = _parse_plant_codes()
-    view        = "invoiced" if request.args.get("view") == "invoiced" else "production"
-
     try:
-        from_month = datetime.strptime(from_str, "%Y-%m-%d").date()
-        to_month   = datetime.strptime(to_str,   "%Y-%m-%d").date()
-    except (ValueError, TypeError):
-        return jsonify({"error": "Invalid dates"}), 400
-
-    from_month = date(from_month.year, from_month.month, 1)
-    to_month   = date(to_month.year,   to_month.month,   1)
-
-    data = generate_monthly_report(from_month, to_month, hide_zero, plant_codes)
-    buf  = export_analytics_excel(data, view=view)
-    suffix = "_Invoiced" if view == "invoiced" else ""
-    return send_file(
-        buf,
-        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        as_attachment=True,
-        download_name=f"Monthly_Volume_{from_str[:7]}_{to_str[:7]}{suffix}.xlsx",
-    )
+        from_month, to_month = _monthly_range()
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    data = generate_monthly_report(from_month, to_month, _hide_zero(), _parse_plant_codes())
+    return _send_workbook(data, f"Monthly_Volume_{from_month:%Y-%m}_{to_month:%Y-%m}")

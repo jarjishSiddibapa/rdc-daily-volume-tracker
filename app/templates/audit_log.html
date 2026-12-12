@@ -3,21 +3,71 @@
 {% block page_title %}Audit Log{% endblock %}
 
 {% block top_actions %}
-<select class="form-control" id="auditAction" style="width: 170px;" onchange="loadAuditLog()">
+<select class="form-control" id="auditAction" aria-label="Filter by action" style="width: 170px;" onchange="loadAuditLog()">
     <option value="">All Actions</option>
-    <option value="manual_entry">Manual Entry</option>
-    <option value="target_update">Target Update</option>
-    <option value="target_upload">Target Upload</option>
-    <option value="user_create">User Create</option>
-    <option value="user_update">User Update</option>
-    <option value="user_delete">User Delete</option>
-    <option value="plant_create">Plant Create</option>
-    <option value="plant_update">Plant Update</option>
-    <option value="plant_delete">Plant Delete</option>
-    <option value="erp_sync">ERP Sync</option>
+    <optgroup label="Sign-in">
+        <option value="login_success">Login success</option>
+        <option value="login_failed">Login failed</option>
+        <option value="login_blocked">Login blocked</option>
+        <option value="logout">Logout</option>
+        <option value="password_reset_requested">Password reset requested</option>
+        <option value="password_reset_completed">Password reset completed</option>
+        <option value="password_reset_email_sent">Password reset email sent</option>
+        <option value="password_reset_email_failed">Password reset email failed</option>
+    </optgroup>
+    <optgroup label="Data">
+        <option value="manual_entry">Manual entry</option>
+        <option value="erp_sync">ERP sync</option>
+        <option value="target_update">Target update</option>
+        <option value="target_upload">Target upload</option>
+        <option value="target_template_downloaded">Target template downloaded</option>
+        <option value="employee_details_updated">Employee details updated</option>
+        <option value="employee_details_bulk_upload">Employee details bulk upload</option>
+    </optgroup>
+    <optgroup label="Users">
+        <option value="user_create">User create</option>
+        <option value="user_update">User update</option>
+        <option value="user_delete">User delete</option>
+        <option value="user_role_change">User role change</option>
+        <option value="user_deactivated">User deactivated</option>
+        <option value="user_reactivated">User reactivated</option>
+        <option value="user_password_changed">User password changed</option>
+        <option value="user_plant_access_update">User plant access update</option>
+    </optgroup>
+    <optgroup label="Plants and areas">
+        <option value="plant_create">Plant create</option>
+        <option value="plant_update">Plant update</option>
+        <option value="plant_delete">Plant delete</option>
+        <option value="plant_reorder">Plant reorder</option>
+        <option value="plant_list_downloaded">Plant list downloaded</option>
+        <option value="region_create">Region create</option>
+        <option value="region_update">Region update</option>
+        <option value="region_delete">Region delete</option>
+        <option value="region_reorder">Region reorder</option>
+    </optgroup>
+    <optgroup label="Email">
+        <option value="email_settings_saved">Email settings saved</option>
+        <option value="smtp_test">SMTP test</option>
+        <option value="zero_vol_alert_sent">Zero volume alert sent</option>
+        <option value="zero_vol_alert_failed">Zero volume alert failed</option>
+        <option value="zero_vol_alert_manual">Zero volume alert manual</option>
+        <option value="daily_report_sent">Daily report sent</option>
+        <option value="daily_report_failed">Daily report failed</option>
+        <option value="daily_report_manual">Daily report manual</option>
+    </optgroup>
+    <optgroup label="Backup">
+        <option value="backup_created">Backup created</option>
+        <option value="backup_deleted">Backup deleted</option>
+        <option value="backup_settings_update">Backup settings update</option>
+    </optgroup>
+    <optgroup label="API">
+        <option value="api_token_issued">API token issued</option>
+        <option value="api_login_failed">API login failed</option>
+        <option value="api_login_blocked">API login blocked</option>
+    </optgroup>
 </select>
-<input type="text" class="form-control" id="auditUsername" style="width: 150px;" placeholder="Filter by user"
-    onkeyup="debounceAuditFilter()">
+<input type="text" class="form-control" id="auditUsername" style="width: 150px;" placeholder="Filter by user" aria-label="Filter by user"
+    oninput="debounceAuditFilter()">
 <button class="btn btn-primary btn-sm" onclick="loadAuditLog()">
     <span class="material-icons-round">refresh</span> Refresh
 </button>
@@ -59,6 +109,7 @@
 <script>
     let auditPage = 1;
     let debounceTimer = null;
+    let auditRequest = 0;
 
     function debounceAuditFilter() {
         clearTimeout(debounceTimer);
@@ -70,7 +121,9 @@
         const action = document.getElementById('auditAction').value;
         const username = document.getElementById('auditUsername').value.trim();
         const body = document.getElementById('auditBody');
-        body.innerHTML = '<tr><td colspan="5" class="loading"><div class="spinner"></div><span>Loading...</span></td></tr>';
+        const request = ++auditRequest;
+        // Keep the old rows, dimmed, while the next set loads (no flash per keystroke)
+        body.classList.add('is-refreshing');
 
         try {
             let url = `/api/audit-log?page=${page}&per_page=50`;
@@ -78,6 +131,8 @@
             if (username) url += `&username=${encodeURIComponent(username)}`;
 
             const data = await apiCall(url);
+            if (request !== auditRequest) return;
+            body.classList.remove('is-refreshing');
             const logs = data.logs;
 
             document.getElementById('auditInfo').textContent =
@@ -122,7 +177,7 @@
                 html += `<tr>
                     <td class="text-sm">${ts}</td>
                     <td><strong>${escHtml(log.username)}</strong></td>
-                    <td><span class="badge ${badge}">${actionLabel}</span></td>
+                    <td><span class="badge ${badge}">${escHtml(actionLabel)}</span></td>
                     <td class="text-sm">${details}</td>
                     <td class="text-sm text-muted">${escHtml(log.ip_address || '-')}</td>
                 </tr>`;
@@ -133,6 +188,8 @@
             DVTPaginator.renderExternal('auditPagination', data.page, data.total, data.pages, 'loadAuditLog');
 
         } catch (err) {
+            if (request !== auditRequest) return;
+            body.classList.remove('is-refreshing');
             body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--accent-red)">Failed to load audit log</td></tr>';
         }
     }

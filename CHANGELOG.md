@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Polish pass: interface, behaviour and speed
+- Dialogs: Esc, click outside, Enter to save, focus kept inside, a warning before discarding edits, opening animation.
+- Manual entry: plant search, Areas order, and Save All now sends only the days you changed (blank days are no longer saved as zero).
+- Targets: Enter/Esc editing, unsaved markers, dark-theme month banner, blank cells in an upload are skipped.
+- Fixed: analytics date presets off by a day before 05:30 IST; month pickers on phones; ERP sync reported as failed while still running; overlapping syncs; analytics exports ignoring range limits; four audit filters rejected; plant download ignoring Areas order.
+- Fixed: saving two or more database backup times always failed; backup settings were cut off on phones; the targets month now reads "December 2026".
+- Accessibility labels, keyboard access for switches and ERP Sync, mobile top bar, faster page entrance, SQL totals for monthly invoiced quantity.
+
 - UI: added a "Daily slip" button on Dashboard and Report that prints the day's figures as a receipt-style slip (MTD, balance days, produced, invoiced, budget, last month, last year, by-area totals) with an On track / Watch / Behind seal.
 - UI: delete confirmations now need a press-and-hold; primary buttons press down; KPI digits settle when values change; Sync ERP reports its result on the button; the targets upload accepts a dropped Excel file; wide tables fade at scrollable edges; success toasts draw a tick; sign-in shows the app mark while loading. All skip motion when the device asks for reduced motion.
 - Reports: every date now uses the Excel day-month-year style, DD-MM-YYYY (09-12-2026), and months read Mmm-YY (Dec-26). This covers the daily report and its workbook, the day-wise and monthly analytics and their workbooks, the daily and zero-volume emails, the summary line, the audit log and the date pickers. Day and month column headers in exported workbooks are real Excel dates, so they sort and filter. The daily workbook's "Last Year" header now names last year's month instead of this year's. JSON APIs and file names keep ISO dates.

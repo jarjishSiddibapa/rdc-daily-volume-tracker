@@ -2,6 +2,7 @@
 
 import json
 import logging
+import threading
 from datetime import date, timedelta, datetime
 
 from sqlalchemy import func
@@ -182,7 +183,20 @@ def _get_months_to_sync() -> list[tuple[date, date]]:
     return months
 
 
+_sync_lock = threading.Lock()
+
+
 def sync_erp_data(months: list[tuple[date, date]] | None = None) -> dict:
+    """Run one ERP sync at a time (the button and the scheduler can collide)."""
+    if not _sync_lock.acquire(blocking=False):
+        return {"status": "error", "message": "An ERP sync is already running. Please wait a few minutes."}
+    try:
+        return _sync_erp_data(months)
+    finally:
+        _sync_lock.release()
+
+
+def _sync_erp_data(months: list[tuple[date, date]] | None = None) -> dict:
     """
     Fetch production data from ERP and store in MySQL.
 

@@ -3,7 +3,7 @@
 {% block page_title %}Production Report{% endblock %}
 
 {% block top_actions %}
-<input type="text" class="form-control" id="reportDate" style="width: 170px;" placeholder="Select date" readonly>
+<input type="text" class="form-control" id="reportDate" style="width: 170px;" placeholder="Select date" aria-label="Report date" readonly>
 <button class="btn btn-primary btn-sm" onclick="loadReport({ force: true })">
     <span class="material-icons-round">refresh</span> Generate
 </button>
@@ -18,7 +18,7 @@
 {% block content %}
 <!-- Summary -->
 <div class="summary-banner" id="reportSummary">
-    Select a date and click Generate to view the report.
+    Loading report…
 </div>
 
 <!-- Meta Info -->
@@ -53,7 +53,7 @@
                     <th>Sr.</th>
                     <th>Plant Name</th>
                     <th class="text-center" id="rptThDate">Produced Quantity</th>
-                    <th class="text-center" id="rptThInvDate">Invoice Quantity</th>
+                    <th class="text-center" id="rptThInvDate">Invoiced Quantity</th>
                     <th class="text-right">Daily Avg</th>
                     <th class="text-right">Req. Vol/day</th>
                     <th class="text-right">MTD Volume</th>
@@ -69,7 +69,7 @@
             <tbody id="reportBody">
                 <tr>
                     <td colspan="14" style="text-align:center; padding: 40px; color: var(--text-muted);">
-                        Click "Generate" to load the report
+                        Loading report…
                     </td>
                 </tr>
             </tbody>

@@ -355,12 +355,12 @@
             <div class="act-date-row">
                 <div class="act-date-field">
                     <span class="act-date-field-label">From</span>
-                    <input type="text" class="form-control" id="dwFrom" placeholder="Start date" readonly>
+                    <input type="text" class="form-control" id="dwFrom" aria-label="From date" placeholder="Start date" readonly>
                 </div>
                 <span class="material-icons-round act-arrow">arrow_forward</span>
                 <div class="act-date-field">
                     <span class="act-date-field-label">To</span>
-                    <input type="text" class="form-control" id="dwTo" placeholder="End date" readonly>
+                    <input type="text" class="form-control" id="dwTo" aria-label="To date" placeholder="End date" readonly>
                 </div>
                 <span class="act-hint">Max 92 days. Use Monthly Summary for longer ranges.</span>
             </div>
@@ -378,12 +378,12 @@
             <div class="act-date-row">
                 <div class="act-date-field">
                     <span class="act-date-field-label">From</span>
-                    <input type="text" class="form-control" id="mthFrom" placeholder="Start month" readonly>
+                    <input type="text" class="form-control" id="mthFrom" aria-label="From month" placeholder="Start month" readonly>
                 </div>
                 <span class="material-icons-round act-arrow">arrow_forward</span>
                 <div class="act-date-field">
                     <span class="act-date-field-label">To</span>
-                    <input type="text" class="form-control" id="mthTo" placeholder="End month" readonly>
+                    <input type="text" class="form-control" id="mthTo" aria-label="To month" placeholder="End month" readonly>
                 </div>
                 <span class="act-hint">Up to 36 months</span>
             </div>
@@ -482,7 +482,7 @@
     <!-- Search -->
     <div class="pf-msearch">
         <span class="material-icons-round">search</span>
-        <input type="text" id="pfSearch" placeholder="Search by name or plant code…"
+        <input type="text" id="pfSearch" aria-label="Search plants by name or code" placeholder="Search by name or plant code…"
             oninput="_pfMRender(this.value)" autocomplete="off">
     </div>
 
@@ -585,7 +585,7 @@ function _setChipActive(id, btn) {
 
 function applyDwPreset(preset, btn) {
     const t = new Date(), y = new Date(t); y.setDate(t.getDate()-1);
-    const fd = d => d.toISOString().split('T')[0];
+    const fd = _localDateStr; // toISOString() is UTC: before 05:30 IST it gives yesterday
     let f, to;
     switch(preset) {
         case 'last7':     f=new Date(t); f.setDate(t.getDate()-7);  to=y; break;

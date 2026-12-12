@@ -14,11 +14,12 @@
 .toggle-switch {
     width:44px; height:24px; background:var(--border);
     border-radius:12px; position:relative; cursor:pointer; transition:background 0.2s;
+    border:0; padding:0; flex-shrink:0;
 }
 .toggle-switch.on { background:var(--accent-green); }
 .toggle-knob {
     width:18px; height:18px; background:#fff; border-radius:50%;
-    position:absolute; top:3px; left:3px; transition:transform 0.2s;
+    position:absolute; top:3px; left:3px; transition:transform 0.3s cubic-bezier(.34,1.56,.64,1);
     box-shadow:0 1px 4px rgba(0,0,0,0.2);
 }
 .toggle-switch.on .toggle-knob { transform:translateX(20px); }
@@ -68,9 +69,10 @@
         <h3>Backup Schedule</h3>
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none">
             <span class="text-sm text-muted" id="enabledLabel">Disabled</span>
-            <div class="toggle-switch" id="enabledToggle" onclick="toggleEnabled()">
-                <div class="toggle-knob"></div>
-            </div>
+            <button type="button" class="toggle-switch" id="enabledToggle" role="switch" aria-checked="false"
+                    aria-label="Scheduled backups" onclick="toggleEnabled()">
+                <span class="toggle-knob"></span>
+            </button>
         </label>
     </div>
 
@@ -94,7 +96,7 @@
         </div>
     </div>
 
-    <div style="display:grid;gap:28px;grid-template-columns:1fr 1fr">
+    <div style="display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))">
 
         <!-- ── Backup time picker ── -->
         <div>
@@ -109,7 +111,7 @@
 
             <!-- Add a new time -->
             <div class="time-add-row">
-                <input type="time" id="newTimeInput" title="Pick a time (AM/PM)">
+                <input type="time" id="newTimeInput" title="Pick a time (AM/PM)" aria-label="New backup time">
                 <button class="btn btn-outline btn-sm" onclick="addBackupTime()">
                     <span class="material-icons-round">add</span> Add Time
                 </button>
@@ -125,7 +127,7 @@
             <label style="display:block;margin-bottom:8px;font-weight:600;font-size:0.85rem">
                 Maximum Backup Files to Keep
             </label>
-            <input type="number" class="form-control" id="maxBackups"
+            <input type="number" class="form-control" id="maxBackups" aria-label="Maximum backup files to keep"
                 min="1" max="365" placeholder="30" style="width:120px">
             <p class="text-sm text-muted" style="margin-top:8px">
                 Oldest files beyond this limit are deleted automatically after each backup run.
@@ -203,7 +205,7 @@ function renderTimeChips() {
         chip.innerHTML =
             `<span class="material-icons-round" style="font-size:14px">schedule</span>
              ${fmtAmPm(t)}
-             <button class="time-chip-remove" title="Remove" onclick="removeBackupTime(${jsAttr(t)})">
+             <button class="time-chip-remove" title="Remove" aria-label="Remove ${fmtAmPm(t)}" onclick="removeBackupTime(${jsAttr(t)})">
                  <span class="material-icons-round" style="font-size:15px">close</span>
              </button>`;
         wrap.insertBefore(chip, empty);
@@ -254,16 +256,19 @@ async function loadSettings() {
         _settings = s;
         applySettings(s);
     } catch(e) {
-        showToast('Failed to load settings', 'error');
+        // apiCall has already shown the reason
     }
 }
 
-function applySettings(s) {
-    // Toggle
+function showEnabled(on) {
     const tog = document.getElementById('enabledToggle');
-    const lbl = document.getElementById('enabledLabel');
-    tog.classList.toggle('on', s.is_enabled);
-    lbl.textContent = s.is_enabled ? 'Enabled' : 'Disabled';
+    tog.classList.toggle('on', on);
+    tog.setAttribute('aria-checked', String(on));
+    document.getElementById('enabledLabel').textContent = on ? 'Enabled' : 'Disabled';
+}
+
+function applySettings(s) {
+    showEnabled(s.is_enabled);
 
     // Times → parse into array, re-render chips
     _bkpTimes = (s.backup_times || '02:00')
@@ -278,17 +283,20 @@ function applySettings(s) {
     document.getElementById('maxVal').textContent    = s.max_backups || '-';
 }
 
-function toggleEnabled() {
+async function toggleEnabled() {
     if (!_settings) return;
     _settings.is_enabled = !_settings.is_enabled;
-    applySettings(_settings);
-    saveSettings(true);
+    showEnabled(_settings.is_enabled); // only the switch: unsaved times stay on screen
+    if (!(await saveSettings(true))) {
+        _settings.is_enabled = !_settings.is_enabled;
+        showEnabled(_settings.is_enabled);
+    }
 }
 
 async function saveSettings(silent = false) {
     if (!_bkpTimes.length) {
         showToast('Add at least one scheduled time before saving', 'error');
-        return;
+        return false;
     }
     const maxKeep = parseInt(document.getElementById('maxBackups').value) || 30;
 
@@ -306,8 +314,9 @@ async function saveSettings(silent = false) {
         _settings = res.settings;
         applySettings(res.settings);
         if (!silent) showToast('Settings saved', 'success');
+        return true;
     } catch(e) {
-        showToast('Failed to save settings', 'error');
+        return false; // apiCall has already shown the reason
     }
 }
 
@@ -319,7 +328,7 @@ async function runBackupNow() {
         '<div class="spinner" style="width:16px;height:16px;display:inline-block;vertical-align:middle;margin-right:6px"></div> Running…';
 
     try {
-        const res = await apiCall('/api/backup/run', { method: 'POST' });
+        const res = await apiCall('/api/backup/run', { method: 'POST', dvtTimeoutMs: 300000 });
         if (res.status === 'success') {
             showToast(`Backup created: ${res.filename} (${res.size_mb} MB)`, 'success');
             loadHistory();
@@ -327,7 +336,7 @@ async function runBackupNow() {
             showToast('Backup failed: ' + (res.message || 'unknown error'), 'error');
         }
     } catch(e) {
-        showToast('Backup request failed', 'error');
+        // apiCall has already shown the reason
     } finally {
         btn.disabled = false;
         btn.innerHTML = '<span class="material-icons-round">backup</span> Take Backup Now';
@@ -355,15 +364,15 @@ async function loadHistory() {
             <tr>
                 <td style="font-family:monospace;font-size:0.82rem">${escHtml(b.filename)}</td>
                 <td class="text-right" style="white-space:nowrap">${b.size_mb} MB</td>
-                <td style="white-space:nowrap">${b.created_at}</td>
+                <td style="white-space:nowrap">${fmtDateTimeXL(b.created_at)}</td>
                 <td class="text-center" style="white-space:nowrap">
                     <a href="${(window.URL_PREFIX||'')}/api/backup/download/${encodeURIComponent(b.filename)}"
-                       class="btn btn-outline btn-sm" style="margin-right:4px" title="Download">
+                       class="btn btn-outline btn-sm" style="margin-right:4px" title="Download" aria-label="Download ${escHtml(b.filename)}">
                         <span class="material-icons-round">download</span>
                     </a>
                     <button class="btn btn-sm"
                         style="background:var(--accent-red);border-color:var(--accent-red);color:#fff"
-                        onclick="deleteBackup(${jsAttr(b.filename)})" title="Delete">
+                        onclick="deleteBackup(${jsAttr(b.filename)})" title="Delete" aria-label="Delete ${escHtml(b.filename)}">
                         <span class="material-icons-round">delete</span>
                     </button>
                 </td>
@@ -382,7 +391,7 @@ async function deleteBackup(filename) {
         showToast('Backup deleted', 'success');
         loadHistory();
     } catch(e) {
-        showToast('Failed to delete backup', 'error');
+        // apiCall has already shown the reason
     }
 }
 </script>

@@ -46,7 +46,8 @@ def api_update_backup_settings():
     if 'is_enabled' in data:
         s.is_enabled = bool(data['is_enabled'])
     if 'backup_times' in data:
-        times = str(data['backup_times']).strip() or '02:00'
+        # the page sends "02:00, 14:00": accept spaces and store without them
+        times = ','.join(t.strip() for t in str(data['backup_times']).split(',') if t.strip()) or '02:00'
         if not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d(,([01]\d|2[0-3]):[0-5]\d)*', times):
             return jsonify({'error': 'backup_times must be comma-separated HH:MM values'}), 400
         s.backup_times = times

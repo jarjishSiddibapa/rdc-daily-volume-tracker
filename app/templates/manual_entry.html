@@ -3,7 +3,9 @@
 {% block page_title %}Manual Entry{% endblock %}
 
 {% block top_actions %}
-<select class="form-control" id="meRegionFilter" style="width:200px;" onchange="loadManualPlants()">
+<input type="search" class="form-control" id="meSearch" placeholder="Search plants…" aria-label="Search plants"
+    style="width:180px;" oninput="loadManualPlants()">
+<select class="form-control" id="meRegionFilter" aria-label="Filter by area" style="width:200px;" onchange="loadManualPlants()">
     <option value="">All Areas</option>
 </select>
 {% endblock %}

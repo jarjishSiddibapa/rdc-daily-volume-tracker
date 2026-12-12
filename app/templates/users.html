@@ -5,10 +5,10 @@
 {% block top_actions %}
 <div class="table-search-wrap">
     <span class="material-icons-round">search</span>
-    <input type="text" class="form-control" id="userSearch" style="width:180px;" placeholder="Search users…"
+    <input type="text" class="form-control" id="userSearch" aria-label="Search users" style="width:180px;" placeholder="Search users…"
         oninput="_applyUsersFilter()">
 </div>
-<select class="form-control" id="userRoleFilter" style="width:150px;" onchange="_applyUsersFilter()">
+<select class="form-control" id="userRoleFilter" aria-label="Filter by role" style="width:150px;" onchange="_applyUsersFilter()">
     <option value="">All Roles</option>
     <option value="admin">Admin</option>
     <option value="manual_entry">Manual Entry</option>
@@ -192,11 +192,11 @@
                 </div>
                 <!-- Scope selector -->
                 <div class="access-scope-selector" style="margin-bottom:14px;">
-                    <button type="button" id="btnAllPlants" class="scope-btn scope-active" onclick="setAccessScope('all')">
+                    <button type="button" id="btnAllPlants" data-marks-dirty class="scope-btn scope-active" onclick="setAccessScope('all')">
                         <span class="material-icons-round" style="font-size:17px;">select_all</span>
                         All Plants
                     </button>
-                    <button type="button" id="btnSpecificPlants" class="scope-btn" onclick="setAccessScope('specific')">
+                    <button type="button" id="btnSpecificPlants" data-marks-dirty class="scope-btn" onclick="setAccessScope('specific')">
                         <span class="material-icons-round" style="font-size:17px;">checklist</span>
                         Specific Plants
                     </button>
@@ -206,7 +206,7 @@
                     <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
                         <div style="position:relative; flex:1;">
                             <span class="material-icons-round" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:18px; color:var(--text-muted); pointer-events:none;">search</span>
-                            <input type="text" class="form-control" id="plantAccessSearch"
+                            <input type="text" class="form-control" id="plantAccessSearch" data-no-dirty aria-label="Search plants"
                                 placeholder="Search by name, code, or region…"
                                 oninput="filterPlantAccessList()"
                                 style="padding-left:36px;">
@@ -215,9 +215,9 @@
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; padding:0 2px;">
                         <span style="font-size:0.78rem; color:var(--text-muted);" id="plantSelectionCount"></span>
                         <div style="display:flex; gap:14px;">
-                            <button type="button" onclick="selectAllPlants(true)"
+                            <button type="button" data-marks-dirty onclick="selectAllPlants(true)"
                                 style="background:none; border:none; font-size:0.78rem; color:var(--accent-blue); cursor:pointer; padding:0; font-weight:500;">Select all</button>
-                            <button type="button" onclick="selectAllPlants(false)"
+                            <button type="button" data-marks-dirty onclick="selectAllPlants(false)"
                                 style="background:none; border:none; font-size:0.78rem; color:var(--text-muted); cursor:pointer; padding:0; font-weight:500;">Clear</button>
                         </div>
                     </div>

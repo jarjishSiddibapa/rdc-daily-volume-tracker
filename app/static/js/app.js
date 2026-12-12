@@ -736,7 +736,6 @@ function renderDashboard(data) {
 
     // Table
     renderReportTable('dashboardBody', data);
-    DVTFx.setReport(data);
     DVTFx.settleKpis();
 }
 
@@ -799,7 +798,6 @@ function renderReportPage(data) {
 
     // Table
     renderReportTable('reportBody', data);
-    DVTFx.setReport(data);
     DVTFx.settleKpis();
 }
 

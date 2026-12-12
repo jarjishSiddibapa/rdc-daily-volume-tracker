@@ -7,9 +7,6 @@
 <button class="btn btn-primary btn-sm" onclick="loadDashboard({ force: true })">
     <span class="material-icons-round">refresh</span> Refresh
 </button>
-<button type="button" class="btn btn-outline btn-sm" data-slip onclick="DVTFx.openSlip()" disabled>
-    <span class="material-icons-round">receipt_long</span> Daily slip
-</button>
 {% if current_user.role in ('admin', 'manual_entry') %}
 <button class="btn btn-success btn-sm" id="syncErpBtn" onclick="syncERP()">
     <span class="material-icons-round">cloud_sync</span> Sync ERP
